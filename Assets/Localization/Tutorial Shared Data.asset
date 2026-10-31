@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: Tutorial Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Tutorial
+  m_TableCollectionNameGuidString: ea277c3dfe46e114db36972ac9f661b1
+  m_Entries:
+  - m_Id: 1676914688
+    m_Key: FirstInterrogation.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217856
+    m_Key: FirstInterrogation.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217857
+    m_Key: FirstInterrogation.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217858
+    m_Key: FirstInterrogation.4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217859
+    m_Key: FirstInterrogation.5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217860
+    m_Key: FirstInterrogation.6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217861
+    m_Key: FirstInterrogation.7
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217862
+    m_Key: FirstInterrogation.8
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217863
+    m_Key: ImmedDetected.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217864
+    m_Key: ImmedDetected.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217865
+    m_Key: ImmedDetected.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217866
+    m_Key: ImmedDetected.4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217867
+    m_Key: ExplorationCreativeIntro.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217868
+    m_Key: ExplorationCreativeIntro.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217869
+    m_Key: ExplorationCreativeIntro.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1748217870
+    m_Key: ExplorationCreativeIntro.4
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 2427037392716693789
+  references:
+    version: 2
+    RefIds:
+    - rid: 2427037392716693789
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1793469166341

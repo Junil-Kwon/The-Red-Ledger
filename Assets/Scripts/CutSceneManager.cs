@@ -208,8 +208,19 @@ public class CutSceneManager : MonoBehaviour
 
     private readonly Dictionary<string, ACutScene> _cache = new();
 
+    // 지금 로드 중인 프리팹 주소. 같은 프리팹을 동시에 두 번 요청하는 경우를 막는다.
+    //   예) Ink 가 ~PlayCutScene("FadeInWhite", false) 와 ~PlayCutScene("FadeOut", true) 를 연달아 부르면
+    //       두 요청이 같은 프레임에 들어온다. 첫 요청의 로드가 끝나기 전이라 캐시가 비어 있으므로,
+    //       이 보호가 없으면 두 번째 요청도 프리팹을 새로 로드해 Fade Canvas 가 두 개 생긴다.
+    //       그러면 Show 는 첫 번째 캔버스에, Hide 는 두 번째 캔버스에 걸려 첫 캔버스가 영원히 화면을 덮는다.
+    private readonly HashSet<string> _loadingAddresses = new();
+
     private IEnumerator GetCutSceneRoutine(string address, Action<ACutScene> onResult)
     {
+        // 먼저 온 요청이 같은 프리팹을 로드하는 중이면 그 로드가 끝날 때까지 기다렸다가 캐시를 쓴다.
+        while (_loadingAddresses.Contains(address))
+            yield return null;
+
         // Unity의 == 오버로드 덕분에 파괴된 오브젝트는 null로 취급됨
         if (_cache.TryGetValue(address, out var cached) && cached != null)
         {
@@ -218,9 +229,10 @@ public class CutSceneManager : MonoBehaviour
         }
 
         // 이미 캐시된 오브젝트가 없거나 파괴된 경우, Addressables를 통해 컷씬 프리팹을 비동기적으로 로드
-        // Addressables를 통해 컷씬 프리팹을 비동기적으로 로드
+        _loadingAddresses.Add(address);
         var handle = Addressables.LoadAssetAsync<GameObject>(address);
         yield return handle;
+        _loadingAddresses.Remove(address);
 
         if (handle.Status != AsyncOperationStatus.Succeeded)
         {

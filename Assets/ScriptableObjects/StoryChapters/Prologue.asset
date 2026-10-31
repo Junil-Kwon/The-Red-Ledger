@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b6612be62dbbe7479d8165f1d1c28c9, type: 3}
+  m_Name: Prologue
+  m_EditorClassIdentifier: Assembly-CSharp::StoryChapter
+  chapterId: PROLOGUE
+  displayName: "\uD504\uB864\uB85C\uADF8"
+  localizedName:
+    m_TableReference:
+      m_TableCollectionName: 
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: 
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  dayCount: 0
+  actionsPerTimeSlot: 3
+  steps:
+  - id: PRO001
+    displayName: "\uD504\uB864\uB85C\uADF8"
+    kind: 0
+    day: 0
+    timeSlot: 0
+    condition:
+      requiredFlags: []
+      forbiddenFlags: []
+      requiredClues: []
+      requiredSparedCharacters: []
+      minRedStamps: 0
+      maxFadedStamps: 0
+      minDay: 0
+      maxDay: 0
+    dialogue: {fileID: 11400000, guid: fb4652b806b737a4c873499679ccdd63, type: 2}
+    sceneName: InvestigationScene
+    consumesTimeSlot: 0
+    autoSaveAfter: 0
+    isGameOver: 0
+    jumpToStepId: 
+  - id: PRO002
+    displayName: "\uD504\uB864\uB85C\uADF8"
+    kind: 0
+    day: 0
+    timeSlot: 0
+    condition:
+      requiredFlags: []
+      forbiddenFlags: []
+      requiredClues: []
+      requiredSparedCharacters: []
+      minRedStamps: 0
+      maxFadedStamps: 0
+      minDay: 0
+      maxDay: 0
+    dialogue: {fileID: 11400000, guid: 643113421d1028a48936bec7032615dc, type: 2}
+    sceneName: InvestigationScene
+    consumesTimeSlot: 0
+    autoSaveAfter: 0
+    isGameOver: 0
+    jumpToStepId: 
+  nextChapters: []
+  references:
+    version: 2
+    RefIds: []

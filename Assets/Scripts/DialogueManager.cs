@@ -34,7 +34,21 @@ public class DialogueManager : Singleton<DialogueManager>
     private bool _isWaitingForAdvance = false;
     private ETutorialPopupType? _pendingPopupAfterAdvance;
 
-    private bool _isEventPlaying = false; // 이벤트 진행 중인지 여부
+    // 진행 중인 이벤트(컷씬, 팝업) 개수. 0 보다 크면 대사 진행과 입력이 잠긴다.
+    // bool 이 아니라 개수로 세는 이유: Ink 가 컷씬을 연달아 두 개 부르면(즉시 흰 화면 → 서서히 걷힘)
+    // 첫 컷씬의 완료 콜백이 두 번째 컷씬이 끝나기 전에 잠금을 풀어 버린다. 개수로 세면 둘 다 끝나야 풀린다.
+    private int _pendingEvents = 0;
+    private bool _isEventPlaying => _pendingEvents > 0;
+
+    private void BeginEvent() => _pendingEvents++;
+    private void EndEvent() => _pendingEvents = Mathf.Max(0, _pendingEvents - 1);
+
+    /// <summary>
+    /// 컷씬 같은 이벤트가 요청되어 준비/재생 중인가.
+    /// Ink 첫 줄의 PlayCutScene 이 호출되는 순간 true 가 되고, 컷씬이 화면에 올라오면 false 로 돌아온다.
+    /// LoadingSceneController 가 이 값을 보고 "컷씬이 준비될 때까지 로딩 화면을 걷지 않는다".
+    /// </summary>
+    public bool IsEventPlaying => _isEventPlaying;
 
     private Coroutine _dialogueCoroutine;
     public Action OnDialogueEnd; // 대화 종료 시 호출될 액션
@@ -275,19 +289,47 @@ public class DialogueManager : Singleton<DialogueManager>
             */
         });
 
-        _story.BindExternalFunction("PlayCutScene", (string cutSceneType) => {
-            if (!Enum.TryParse(cutSceneType, true, out CutSceneType type))
+        // PlayCutScene 은 Ink 파일마다 선언이 다르다.
+        //   신형: EXTERNAL PlayCutScene(string)        → ~PlayCutScene("FadeInIMD")
+        //   구형: EXTERNAL PlayCutScene(string, bool)  → ~PlayCutScene("FadeIn", true)   (bool = 서서히 페이드할지)
+        // BindExternalFunction 은 인자 수가 고정이라 구형 파일에서 "expected one argument" 예외가 난다.
+        // General 버전으로 묶으면 인자 수와 상관없이 받을 수 있으므로 두 형식을 모두 지원한다.
+        //
+        // lookaheadSafe 는 반드시 false 로 둔다.
+        //   Ink 는 대사 한 줄을 내보낸 직후 "다음 줄이 글루(<>)로 이어 붙는지" 확인하려고 뒤를 미리 읽는다(lookahead).
+        //   lookaheadSafe 가 true 면 그 미리 읽기 중에도 외부 함수를 실행해 버려서,
+        //   "나는 특별하지 않다는 것을." 바로 뒤의 ~PlayCutScene("FadeOutSTD") 가 대사가 화면에 뜨기도 전에 돌아간다.
+        //   false 면 Ink 가 함수 호출 앞에서 멈추고, 플레이어가 대사를 넘긴 다음 Continue 에서 실행한다.
+        //   (typed BindExternalFunction 은 기본값이 false 인데 General 버전만 기본값이 true 라 명시해야 한다)
+        _story.BindExternalFunctionGeneral("PlayCutScene", lookaheadSafe: false, func: (object[] args) => {
+            if (args == null || args.Length == 0 || !(args[0] is string cutSceneName))
             {
-                Debug.LogError($"잘못된 컷씬 타입: {cutSceneType}");
-                return;
+                Debug.LogError("PlayCutScene: 첫 번째 인자는 컷씬 이름(string)이어야 합니다.");
+                return null;
             }
 
-            _isEventPlaying = true;                         // 동기 시점에 즉시 잠금
+            CutSceneType type;
+            if (args.Length >= 2 && args[1] is bool isFade)
+            {
+                if (!TryMapLegacyCutScene(cutSceneName, isFade, out type))
+                {
+                    Debug.LogError($"잘못된 컷씬 타입(구형 2인자 형식): {cutSceneName}, {isFade}");
+                    return null;
+                }
+            }
+            else if (!Enum.TryParse(cutSceneName, true, out type))
+            {
+                Debug.LogError($"잘못된 컷씬 타입: {cutSceneName}");
+                return null;
+            }
+
+            BeginEvent();                                   // 동기 시점에 즉시 잠금
             CutSceneManager.Instance.PlayCutScene(type, cutScene => {
                 // 오버라이드가 있으면 그 색, 없으면(Hide 후 포함) 기본색으로 복원
                 _defaultTextColor = cutScene?.DialogueTextColor ?? _baseTextColor;
-                _isEventPlaying = false;
+                EndEvent();
             });
+            return null;
         });
         
         _story.BindExternalFunction("UpdateStatusRecoveryCount", (bool value) => {
@@ -305,18 +347,11 @@ public class DialogueManager : Singleton<DialogueManager>
             InkStatusManager.Instance?.AddCreativeFlagCount();
         });
 
+        // 플래그는 문자열 ID 그대로 저장한다. Ink 에서 새 플래그를 쓸 때 C# enum 을 고칠 필요가 없다.
+        // 오타 검사는 enum 대신 에디터 검증(Red Ledger/Validate Story Data)과 플레이 로그로 잡는다.
         _story.BindExternalFunction("TriggerStoryFlag", (string flag) => {
             Debug.Log($"TriggerStoryFlag called with: {flag}");
-            
-            if (Enum.TryParse(flag, true, out EStoryFlag storyFlag))
-            {
-                DataManager.Instance.TriggerStoryFlag(storyFlag);
-            }
-            else
-            {
-                Debug.LogError($"Ink에서 잘못된 스토리 플래그를 보냈습니다: {storyFlag}");
-            }
-            
+            DataManager.Instance.TriggerStoryFlag(flag);
         });
 
         _story.BindExternalFunction("GetObjectiveState", () => {
@@ -329,6 +364,21 @@ public class DialogueManager : Singleton<DialogueManager>
         });
     }
     
+    /// <summary>
+    /// 구형 Ink 의 ("FadeIn" / "FadeOut" / "FadeInWhite", isFade) 조합을 현재 CutSceneType 으로 옮긴다.
+    /// isFade = true 는 서서히(STD), false 는 즉시(IMD). 신형 이름을 bool 과 함께 쓴 경우도 그대로 통과시킨다.
+    /// </summary>
+    private static bool TryMapLegacyCutScene(string name, bool isFade, out CutSceneType type)
+    {
+        switch (name.Trim().ToLowerInvariant())
+        {
+            case "fadein":      type = isFade ? CutSceneType.FadeInSTD      : CutSceneType.FadeInIMD;      return true;
+            case "fadeinwhite": type = isFade ? CutSceneType.FadeInWhiteSTD : CutSceneType.FadeInWhiteIMD; return true;
+            case "fadeout":     type = isFade ? CutSceneType.FadeOutSTD     : CutSceneType.FadeOutIMD;     return true;
+            default:            return Enum.TryParse(name, true, out type);
+        }
+    }
+
     public void PlayDialogue()
     {
         if (_story == null)
@@ -396,7 +446,7 @@ public class DialogueManager : Singleton<DialogueManager>
             {
                 ETutorialPopupType popupType = _pendingPopupAfterAdvance.Value;
                 _pendingPopupAfterAdvance = null;
-                _isEventPlaying = true;
+                BeginEvent();
                 TutorialPopupManager.Instance.ShowPopup(popupType, OnPopupClosed);
             }
         }
@@ -585,8 +635,8 @@ public class DialogueManager : Singleton<DialogueManager>
 
     private void OnPopupClosed()
     {
-        _isEventPlaying = false; // 다시 클릭으로 대사 진행 가능
-        
+        EndEvent(); // 다시 클릭으로 대사 진행 가능
+
         SkipLine();
     }
     
@@ -620,15 +670,21 @@ public class DialogueManager : Singleton<DialogueManager>
             InputManager.Input.Player.Interact.performed -= HandleInteract;
         }
         
-        if (endedNormally) 
+        // 콜백을 먼저 꺼내고 필드를 비운 뒤에 호출한다.
+        // 콜백 안에서 곧바로 다음 대화를 시작하며 OnDialogueEnd 에 새 콜백을 꽂는 경우가 있는데
+        // (StoryDirector 가 같은 씬에서 다음 항목을 틀 때, 탐색 NPC 가 시간대를 끝낼 때),
+        // 호출 뒤에 null 을 대입하면 그 새 콜백이 지워져 다음 대화가 끝나도 진행이 멈춘다.
+        Action onEnd = OnDialogueEnd;
+        OnDialogueEnd = null;
+
+        if (endedNormally)
         {
             // 대화 종료 시 통역 파트였다면 InkStatusManager를 유지
             InkStatusManager instance = FindAnyObjectByType<InkStatusManager>();
             if (instance != null) DontDestroyOnLoad(instance.gameObject);
 
-            OnDialogueEnd?.Invoke(); // 대화 종료 시 액션 호출
+            onEnd?.Invoke(); // 대화 종료 시 액션 호출
         }
-        OnDialogueEnd = null; // 액션 초기화
     }
 
     // 외부에서 "지금 대화를 강제로 멈춰야 한다"고 판단될 때 호출하는 진입점
@@ -642,7 +698,7 @@ public class DialogueManager : Singleton<DialogueManager>
         */
         _isTyping = false;
         _isWaitingForAdvance = false;
-        _isEventPlaying = false;
+        _pendingEvents = 0;   // 강제 중단이므로 남아 있던 이벤트 잠금을 전부 푼다
         ClearChoices();
 
         EndDialogue(endedNormally: false); // 액션은 호출하지 않고 구독만 정리
