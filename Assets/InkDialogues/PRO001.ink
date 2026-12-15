@@ -1,12 +1,14 @@
 ﻿EXTERNAL PlayBGM(string)
 EXTERNAL PlaySFX(string)
+EXTERNAL PlayLoop(string)
+EXTERNAL StopLoop(string)
 EXTERNAL PlayCutScene(string)
 
 -> Scene_001
 
 === Scene_001 ===
 ~PlayCutScene("FadeInIMD")
-~PlaySFX("코고는 소리")
+~PlayLoop("SNORE")
 
 장난감 병정 이야기를 읽어 본 적 있는가. # name: NAR # speaker: 0
 
@@ -60,7 +62,7 @@ EXTERNAL PlayCutScene(string)
 
 (연출) 데미안, 담배 피우는 흉내를 낸다. # name: NAR
 
-~PlaySFX("코고는 소리 멈춤")
+~StopLoop("SNORE")
 
 (연출) 데미안, 등을 벽에 붙인다. # name: NAR
 
@@ -68,11 +70,11 @@ EXTERNAL PlayCutScene(string)
 새벽에 발소리가 들린다는 건 # name: DEMIAN
 대부분 좋은 쪽이 아니었다. # name: DEMIAN
 
-~PlaySFX("군화 소리")
+~PlaySFX("BOOTS_STEP")
 
 (연출) 철문 아래 틈새로 불빛이 흘러든다. # name: NAR
 
-~PlaySFX("자물쇠 돌아가는 소리")
+~PlaySFX("LOCK_TURN")
 
 (연출) 빛이 쏟아진다. # name: NAR
 

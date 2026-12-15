@@ -42,6 +42,13 @@ public class DialogueManager : Singleton<DialogueManager>
     private void BeginEvent() => _pendingEvents++;
     private void EndEvent() => _pendingEvents = Mathf.Max(0, _pendingEvents - 1);
 
+    // Ink 의 ~Wait(초) 가 쌓아 둔 시간. 한 번의 Continue 안에서만 유효하다. (RunCue 참고)
+    private float _cueDelay = 0f;
+    private readonly List<Coroutine> _delayedCues = new List<Coroutine>();
+
+    // 이번 Continue 에서 Ink 가 PlayCutScene 을 불렀는가.
+    private bool _cutSceneRequested = false;
+
     /// <summary>
     /// 컷씬 같은 이벤트가 요청되어 준비/재생 중인가.
     /// Ink 첫 줄의 PlayCutScene 이 호출되는 순간 true 가 되고, 컷씬이 화면에 올라오면 false 로 돌아온다.
@@ -223,10 +230,10 @@ public class DialogueManager : Singleton<DialogueManager>
             }
         }
 
-        // BGM 재생
+        // BGM 재생. 비어 있으면 앞 대화의 BGM 을 그대로 이어 간다.
         if (dialogueData.bgm != null)
         {
-            //SoundManager.Instance.PlayBGM(dialogueData.bgm);
+            SoundManager.Instance.PlayBGM(dialogueData.bgm);
         }
     }
 
@@ -270,32 +277,35 @@ public class DialogueManager : Singleton<DialogueManager>
     
     void BindExternalFunctions()
     {
-        _story.BindExternalFunction("PlayBGM", (string BGMName) => {
-            Debug.Log($"PlayBGM called with: {BGMName}");
-            /*
-            if (Enum.TryParse(BGMName, true, out EBgm bgmType))
-            {
-                SoundManager.Instance.PlayBGM(bgmType);
-            }
-            else
-            {
-                Debug.LogError($"Ink에서 잘못된 BGM 이름을 보냈습니다: {BGMName}");
-            }
-            */
+        // 소리. ID 는 SoundTable 에셋에 등록된 것을 쓴다.
+        //   PlayBGM  : 대화 도중에 배경음악을 바꾼다. (대화를 시작할 때의 곡은 DialogueData.bgm)
+        //   PlaySFX  : 한 번 나고 끝나는 소리
+        //   PlayLoop : StopLoop 로 멈출 때까지 반복되는 소리. 멈추지 않고 대화가 끝나면 EndDialogue 가 멈춘다.
+        _story.BindExternalFunction("PlayBGM", (string id) => {
+            Debug.Log($"PlayBGM called with: {id}");
+            RunCue(() => SoundManager.Instance.PlayBGM(id));
         });
 
-        _story.BindExternalFunction("PlaySFX", (string SFXName) => {
-            Debug.Log($"PlaySFX called with: {SFXName}");
-            /*
-            if (Enum.TryParse(SFXName, true, out ESfx sfxType))
-            {
-                SoundManager.Instance.PlaySFX(sfxType);
-            }
-            else
-            {
-                Debug.LogError($"Ink에서 잘못된 SFX 이름을 보냈습니다: {SFXName}");
-            }
-            */
+        _story.BindExternalFunction("PlaySFX", (string id) => {
+            Debug.Log($"PlaySFX called with: {id}");
+            RunCue(() => SoundManager.Instance.PlaySFX(id));
+        });
+
+        _story.BindExternalFunction("PlayLoop", (string id) => {
+            Debug.Log($"PlayLoop called with: {id}");
+            RunCue(() => SoundManager.Instance.PlayLoop(id));
+        });
+
+        _story.BindExternalFunction("StopLoop", (string id) => {
+            Debug.Log($"StopLoop called with: {id}");
+            RunCue(() => SoundManager.Instance.StopLoop(id));
+        });
+
+        // 뒤에 오는 소리와 컷씬, 다음 대사를 그만큼 늦춘다. 예) ~PlaySFX("DOOR_CLOSE") ~Wait(0.8) ~PlaySFX("LOCK_CLICK")
+        _story.BindExternalFunction("Wait", (float seconds) => {
+            if (seconds <= 0f) return;
+            _cueDelay += seconds;
+            RunCue(null); // 뒤에 아무것도 없어도 이 시간만큼은 대사 진행을 잠근다
         });
 
         // PlayCutScene 은 Ink 파일마다 선언이 다르다.
@@ -332,12 +342,13 @@ public class DialogueManager : Singleton<DialogueManager>
                 return null;
             }
 
+            _cutSceneRequested = true;
             BeginEvent();                                   // 동기 시점에 즉시 잠금
-            CutSceneManager.Instance.PlayCutScene(type, cutScene => {
+            RunCue(() => CutSceneManager.Instance.PlayCutScene(type, cutScene => {
                 // 오버라이드가 있으면 그 색, 없으면(Hide 후 포함) 기본색으로 복원
                 _defaultTextColor = cutScene?.DialogueTextColor ?? _baseTextColor;
                 EndEvent();
-            });
+            }));
             return null;
         });
         
@@ -374,6 +385,32 @@ public class DialogueManager : Singleton<DialogueManager>
     }
     
     /// <summary>
+    /// Ink 가 부른 연출 하나를 실행한다. 앞에 ~Wait 가 있었으면 그 시간만큼 늦춘다.
+    ///
+    /// Ink 는 대사 한 줄이 나올 때까지 그 앞의 함수들을 한꺼번에 실행해 버리므로, Wait 로 Ink 자체를 멈출 수는 없다.
+    /// 그래서 Wait 는 시간만 쌓아 두고, 그 뒤에 불린 연출들이 각자 쌓인 시간 뒤에 실행된다.
+    /// 기다리는 동안에는 이벤트 잠금을 걸어 다음 대사와 입력을 막는다.
+    /// </summary>
+    private void RunCue(Action cue)
+    {
+        if (_cueDelay <= 0f)
+        {
+            cue?.Invoke();
+            return;
+        }
+
+        BeginEvent();
+        _delayedCues.Add(StartCoroutine(RunCueAfter(_cueDelay, cue)));
+    }
+
+    private IEnumerator RunCueAfter(float delay, Action cue)
+    {
+        yield return new WaitForSeconds(delay);
+        cue?.Invoke();
+        EndEvent();
+    }
+
+    /// <summary>
     /// 구형 Ink 의 ("FadeIn" / "FadeOut" / "FadeInWhite", isFade) 조합을 현재 CutSceneType 으로 옮긴다.
     /// isFade = true 는 서서히(STD), false 는 즉시(IMD). 신형 이름을 bool 과 함께 쓴 경우도 그대로 통과시킨다.
     /// </summary>
@@ -408,7 +445,9 @@ public class DialogueManager : Singleton<DialogueManager>
         // 텍스트 출력
         while (_story.canContinue)
         {
-            int cutSceneRequestsBefore = CutSceneManager.RequestCount;
+            _cutSceneRequested = false;
+            _cueDelay = 0f;
+            _delayedCues.Clear(); // 앞줄의 연출은 이벤트 잠금이 풀리기 전에 모두 끝났다
 
             string text = _story.Continue();
             _processedText = text.Trim();
@@ -421,7 +460,7 @@ public class DialogueManager : Singleton<DialogueManager>
             if (_isAtDialogueStart)
             {
                 _isAtDialogueStart = false;
-                if (CutSceneManager.RequestCount == cutSceneRequestsBefore) ReleaseLeftoverCutScenes();
+                if (!_cutSceneRequested) ReleaseLeftoverCutScenes();
             }
             
             yield return null;
@@ -710,6 +749,10 @@ public class DialogueManager : Singleton<DialogueManager>
         Debug.Log($"대화 종료 (콜백 호출: {endedNormally})");
 
         UnsubscribeInput();
+
+        // 루프 소리는 그 대화의 것이다. Ink 가 StopLoop 를 빠뜨려도 다음 대화까지 이어지지 않게 한다.
+        // 콜백 안에서 다음 대화가 루프를 새로 켤 수 있으므로 콜백보다 먼저 멈춘다.
+        SoundManager.Instance.StopAllLoops();
         
         // 콜백을 먼저 꺼내고 필드를 비운 뒤에 호출한다.
         // 콜백 안에서 곧바로 다음 대화를 시작하며 OnDialogueEnd 에 새 콜백을 꽂는 경우가 있는데
@@ -742,6 +785,13 @@ public class DialogueManager : Singleton<DialogueManager>
         */
         _isTyping = false;
         _isWaitingForAdvance = false;
+
+        foreach (Coroutine cue in _delayedCues)
+        {
+            if (cue != null) StopCoroutine(cue); // Wait 뒤에 예약된 연출이 나중에 실행되지 않게 한다
+        }
+        _delayedCues.Clear();
+
         _pendingEvents = 0;   // 강제 중단이므로 남아 있던 이벤트 잠금을 전부 푼다
         ClearChoices();
 

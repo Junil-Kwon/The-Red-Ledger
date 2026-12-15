@@ -1,5 +1,6 @@
 ﻿EXTERNAL PlayBGM(string)
 EXTERNAL PlaySFX(string)
+EXTERNAL Wait(float)
 EXTERNAL PlayCutScene(string, bool)
 
 -> Scene_002
@@ -124,8 +125,9 @@ EXTERNAL PlayCutScene(string, bool)
 내일 아침 이동합니다. # name: BECKMANN # speaker: 0
 준비하십시오. # name: BECKMANN # speaker: 0
 
-~PlaySFX("문이 닫히는 소리")
-~PlaySFX("자물쇠 소리")
+~PlaySFX("DOOR_CLOSE")
+~Wait(0.8)
+~PlaySFX("LOCK_CLICK")
 
 [연출] 다시 어둠. # name: NAR # speaker: 2
 

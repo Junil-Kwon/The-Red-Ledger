@@ -1,5 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -15,9 +17,16 @@ using UnityEngine;
 ///                   대화가 필요한 항목에 DialogueData 없음, day 가 dayCount 초과,
 ///                   jumpToStepId 가 없는 항목을 가리킴, nextChapters 에 빈 갈래,
 ///                   dayCount 가 있는데 Briefing 항목이 없음 (도장이 찍히지 않음)
+///   SoundTable    : 에셋 누락 / 여러 개, ID 비어 있음 / 중복, 클립이 연결되지 않은 ID
+///   Ink           : PlayBGM / PlaySFX / PlayLoop / StopLoop 에 적은 ID 가 SoundTable 에 없음
 /// </summary>
 public static class StoryValidator
 {
+    private const string InkFolder = "Assets/InkDialogues";
+
+    // ~PlaySFX("BOOTS_STEP") 같은 줄에서 ID 를 꺼낸다. 변수로 넘긴 ID 는 실행해 봐야 알 수 있으므로 검사하지 않는다.
+    private static readonly Regex SoundCall = new(@"\b(PlayBGM|PlaySFX|PlayLoop|StopLoop)\s*\(\s*""([^""]*)""\s*\)");
+
     [MenuItem("Red Ledger/Validate Story Data")]
     public static void Validate()
     {
@@ -173,11 +182,71 @@ public static class StoryValidator
             }
         }
 
+        // ---- 3) SoundTable 과 Ink 의 사운드 ID ----
+        ValidateSounds(ref errors, ref warnings);
+
         // ---- 결과 ----
         if (errors == 0 && warnings == 0)
             Debug.Log($"[StoryValidator] 통과. 챕터 {allChapters.Count}개, 항목 {globalStepIds.Count}개.");
         else
             Debug.Log($"[StoryValidator] 완료: 에러 {errors}개, 경고 {warnings}개.");
+    }
+
+    private static void ValidateSounds(ref int errors, ref int warnings)
+    {
+        List<SoundTable> tables = LoadAll<SoundTable>();
+        if (tables.Count != 1)
+        {
+            Debug.LogError($"[StoryValidator] SoundTable 에셋은 하나여야 합니다. 현재 {tables.Count}개.");
+            errors++;
+            if (tables.Count == 0) return;
+        }
+
+        SoundTable table = tables[0];
+        var ids = new HashSet<string>();
+        var withoutClip = new List<string>();
+
+        for (int i = 0; i < table.entries.Count; i++)
+        {
+            SoundEntry entry = table.entries[i];
+            if (entry == null || string.IsNullOrWhiteSpace(entry.id))
+            {
+                Debug.LogError($"[StoryValidator] {table.name} entries[{i}]: id 가 비어 있습니다.", table);
+                errors++;
+                continue;
+            }
+            if (!ids.Add(entry.id))
+            {
+                Debug.LogError($"[StoryValidator] {table.name} entries[{i}]: id {entry.id} 이(가) 중복됩니다.", table);
+                errors++;
+            }
+            if (entry.clip == null) withoutClip.Add(entry.id);
+        }
+
+        if (withoutClip.Count > 0)
+        {
+            Debug.LogWarning($"[StoryValidator] {table.name}: 클립이 연결되지 않은 ID {withoutClip.Count}개: {string.Join(", ", withoutClip)}", table);
+            warnings++;
+        }
+
+        foreach (string path in Directory.GetFiles(InkFolder, "*.ink", SearchOption.AllDirectories))
+        {
+            string[] lines = File.ReadAllLines(path);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string code = lines[i].Split("//")[0]; // 주석 제외
+                foreach (Match match in SoundCall.Matches(code))
+                {
+                    string id = match.Groups[2].Value;
+                    if (ids.Contains(id)) continue;
+
+                    string assetPath = path.Replace('\\', '/');
+                    Debug.LogError($"[StoryValidator] {assetPath}:{i + 1}: {match.Groups[1].Value} 의 ID {id} 이(가) SoundTable 에 없습니다.",
+                        AssetDatabase.LoadMainAssetAtPath(assetPath));
+                    errors++;
+                }
+            }
+        }
     }
 
     private static List<T> LoadAll<T>() where T : Object

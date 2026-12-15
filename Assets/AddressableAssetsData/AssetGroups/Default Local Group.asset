@@ -20,6 +20,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: baa9ab98b872ac14d8c6081706d4ee0f
+    m_Address: Assets/ScriptableObjects/Sound/SoundTable.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cc6514e01c7d65548873d386ae9efacf
     m_Address: Assets/Prefabs/ChoiceButton.prefab
     m_ReadOnly: 0

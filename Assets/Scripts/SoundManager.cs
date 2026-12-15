@@ -1,71 +1,59 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
-// 배경음악(BGM) 타입
-public enum EBgm
-{
-    TITLE,
-    GAME,
-    RESULT,
-}
-
-// 효과음(SFX) 타입
-public enum ESfx
-{
-    BUTTON_CLICK,
-    ITEM_PICKUP,
-    DOOR_OPEN,
-    MISSION_CLEAR,
-}
-
+// =====================================================================================
+//  SoundManager
+//
+//  모든 소리의 재생을 맡는다. 소리는 문자열 ID 로 부르고, 클립은 SoundTable 에서 찾는다.
+//
+//  재생 방식 세 가지
+//    PlayBGM  : 배경음악. 한 번에 하나만. 새 곡을 부르면 이전 곡과 서로 겹치며 바뀐다.
+//    PlaySFX  : 한 번 나고 끝나는 소리. 여러 개가 겹칠 수 있다.
+//    PlayLoop : StopLoop 로 멈출 때까지 반복되는 소리 (코골이, 시계). ID 마다 하나씩, 여러 ID 가 겹칠 수 있다.
+//
+//  볼륨
+//    실제 크기 = 설정창의 마스터 x (BGM 또는 효과음) x 표에 적힌 크기 x 페이드.
+//    BGM 과 루프는 매 프레임 다시 계산하므로 설정창에서 슬라이더를 움직이면 바로 반영된다.
+//    효과음은 짧으므로 재생을 시작할 때의 설정을 따른다.
+// =====================================================================================
 public class SoundManager : Singleton<SoundManager>
 {
-    public static SoundManager instance;
-
-    [Header("Audio Clips")]
-    [SerializeField] private AudioClip[] bgmClips; // BGM 오디오 클립 배열
-    [SerializeField] private AudioClip[] sfxClips; // SFX 오디오 클립 배열
+    private const string SoundTableAddress = "Assets/ScriptableObjects/Sound/SoundTable.asset";
 
     [Header("Object Pool Settings")]
     [SerializeField] private int poolSize = 10; // 풀 크기
 
-    private Dictionary<EBgm, AudioClip> bgmDict; // BGM을 저장할 Dictionary
-    private Dictionary<ESfx, AudioClip> sfxDict; // SFX를 저장할 Dictionary
+    [Header("Fade")]
+    [SerializeField] private float _bgmFadeDuration = 1.0f;
+    [SerializeField] private float _loopFadeDuration = 0.5f;
+
+    /// <summary>재생 중인 BGM 또는 루프 하나.</summary>
+    private class Voice
+    {
+        public AudioSource source;
+        public bool isBgm;
+        public float volume;      // 표에 적힌 크기
+        public float fade;        // 0 ~ 1
+        public float fadeSpeed;   // 초당 변화량. 양수면 커지고 음수면 작아진다
+    }
+
+    private SoundTable _table;
     private Queue<AudioSource> audioSourcePool; // 오브젝트 풀
 
-    private AudioSource bgmPlayer; // BGM 재생용 AudioSource
+    private readonly List<Voice> _voices = new();             // 사라지는 중인 것까지 포함한 전부
+    private readonly Dictionary<string, Voice> _loops = new(); // 재생 중인 루프 (사라지는 중인 것은 빠진다)
+    private Voice _bgm;
+
+    private readonly HashSet<string> _reportedIds = new(); // 같은 문제를 매번 로그로 남기지 않기 위한 기록
 
     protected override void Awake()
     {
         base.Awake(); // Singleton의 Awake 호출
 
-        //if (Instance != this) return; // 싱글톤 인스턴스가 이미 존재하면 초기화하지 않음
-        
-        Init(); // 초기화 메서드 호출
-    }
+        if (Instance != this) return; // 곧 파괴될 중복 오브젝트는 초기화하지 않는다
 
-    private void Init()
-    {
-        // BGM Dictionary 초기화
-        bgmDict = new Dictionary<EBgm, AudioClip>();
-        for (int i = 0; i < bgmClips.Length; i++)
-        {
-            bgmDict[(EBgm)i] = bgmClips[i]; // enum과 인덱스를 매핑
-        }
-
-        // SFX Dictionary 초기화
-        sfxDict = new Dictionary<ESfx, AudioClip>();
-        for (int i = 0; i < sfxClips.Length; i++)
-        {
-            sfxDict[(ESfx)i] = sfxClips[i]; // enum과 인덱스를 매핑
-        }
-
-        // BGM 플레이어 초기화
-        bgmPlayer = gameObject.AddComponent<AudioSource>();
-        bgmPlayer.loop = true;
-
-        // 오브젝트 풀 초기화
         InitPool();
     }
 
@@ -74,99 +62,192 @@ public class SoundManager : Singleton<SoundManager>
         audioSourcePool = new Queue<AudioSource>();
         for (int i = 0; i < poolSize; i++)
         {
-            AudioSource source = gameObject.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.enabled = false;
-            audioSourcePool.Enqueue(source);
+            audioSourcePool.Enqueue(CreateSource());
         }
     }
 
-    // BGM 재생
-    public void PlayBGM(EBgm bgmType, float volume = 1.0f, float fadeDuration = 1.0f)
+    private AudioSource CreateSource()
     {
-        if (bgmDict.TryGetValue(bgmType, out var clip))
+        AudioSource source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.enabled = false;
+        return source;
+    }
+
+    private void Update()
+    {
+        for (int i = _voices.Count - 1; i >= 0; i--)
         {
-            if (bgmPlayer.clip != clip)
+            Voice voice = _voices[i];
+            voice.fade = Mathf.Clamp01(voice.fade + voice.fadeSpeed * Time.unscaledDeltaTime);
+
+            if (voice.fadeSpeed < 0f && voice.fade <= 0f)
             {
-                StartCoroutine(FadeBGM(clip, volume, fadeDuration));
+                _voices.RemoveAt(i);
+                ReleaseSource(voice.source);
+                continue;
             }
+
+            ApplyVolume(voice);
         }
     }
 
-    private IEnumerator FadeBGM(AudioClip newClip, float targetVolume, float duration)
-    {
-        // 1. 기존 음악 페이드 아웃
-        float startVolume = bgmPlayer.volume;
-        for (float t = 0; t < duration; t += Time.deltaTime)
-        {
-            bgmPlayer.volume = Mathf.Lerp(startVolume, 0, t / duration);
-            yield return null;
-        }
+    // =================================================================================
+    //  BGM
+    // =================================================================================
 
-        // 2. 음악 교체 및 페이드 인
-        bgmPlayer.clip = newClip;
-        bgmPlayer.Play();
-        for (float t = 0; t < duration; t += Time.deltaTime)
-        {
-            bgmPlayer.volume = Mathf.Lerp(0, targetVolume, t / duration);
-            yield return null;
-        }
-        bgmPlayer.volume = targetVolume;
+    /// <summary>표에서 ID 로 찾아 BGM 을 바꾼다. 이미 같은 곡이면 이어서 재생한다.</summary>
+    public void PlayBGM(string id)
+    {
+        if (TryGetEntry(id, out SoundEntry entry)) PlayBGM(entry.clip, entry.volume);
     }
 
-    // SFX 재생 (Object Pooling 사용)
-    public void PlaySFX(ESfx sfxType, float volume = 1.0f)
+    /// <summary>클립을 직접 지정해 BGM 을 바꾼다. (DialogueData.bgm 처럼 에셋에 클립이 연결된 경우)</summary>
+    public void PlayBGM(AudioClip clip, float volume = 1.0f)
     {
-        if (sfxDict.TryGetValue(sfxType, out var clip))
-        {
-            if (audioSourcePool.Count > 0)
-            {
-                AudioSource source = audioSourcePool.Dequeue();
-                source.clip = clip;
-                source.volume = volume;
-                source.enabled = true;
-                source.Play();
+        if (clip == null) return;
+        if (_bgm != null && _bgm.source.clip == clip) return;
 
-                StartCoroutine(ReturnToPool(source, clip.length));
-            }
-            else
-            {
-                // 풀에 오디오 소스가 없을 경우, 새로 생성하여 사용
-                AudioSource newSource = gameObject.AddComponent<AudioSource>();
-                newSource.clip = clip;
-                newSource.volume = volume;
-                newSource.playOnAwake = false;
-                newSource.enabled = true;
-                newSource.Play();
-
-                // 새로 생성한 소스는 재사용 후 풀에 다시 넣을 수 있도록 코루틴을 사용
-                StartCoroutine(ReturnToPool(newSource, clip.length));
-            }
-        }
-        else
-        {
-            Debug.LogWarning("SFX not found");
-        }
+        if (_bgm != null) FadeOut(_bgm, _bgmFadeDuration);
+        _bgm = StartVoice(clip, volume, true, _bgmFadeDuration);
     }
 
-    public void PlaySoundOnObject(ESfx sfxType, GameObject obj, float volume = 1.0f)
-    {
-        if (sfxDict.TryGetValue(sfxType, out var clip))
-        {
-            AudioSource source = obj.GetComponent<AudioSource>();
-            if (source == null) source = obj.AddComponent<AudioSource>();
+    // =================================================================================
+    //  루프
+    // =================================================================================
 
-            source.clip = clip;
-            source.volume = volume;
-            source.Play();
+    /// <summary>StopLoop 로 멈출 때까지 반복 재생한다. 이미 재생 중인 ID 면 아무 일도 하지 않는다.</summary>
+    public void PlayLoop(string id)
+    {
+        if (_loops.ContainsKey(id)) return;
+        if (!TryGetEntry(id, out SoundEntry entry)) return;
+
+        _loops[id] = StartVoice(entry.clip, entry.volume, false, _loopFadeDuration);
+    }
+
+    /// <summary>반복 재생을 서서히 멈춘다. 재생 중이 아니면 아무 일도 하지 않는다.</summary>
+    public void StopLoop(string id)
+    {
+        if (!_loops.Remove(id, out Voice voice)) return;
+        FadeOut(voice, _loopFadeDuration);
+    }
+
+    /// <summary>모든 루프를 서서히 멈춘다.</summary>
+    public void StopAllLoops()
+    {
+        foreach (Voice voice in _loops.Values) FadeOut(voice, _loopFadeDuration);
+        _loops.Clear();
+    }
+
+    // =================================================================================
+    //  효과음
+    // =================================================================================
+
+    /// <summary>한 번 재생한다.</summary>
+    public void PlaySFX(string id)
+    {
+        if (!TryGetEntry(id, out SoundEntry entry)) return;
+
+        AudioSource source = TakeSource();
+        source.clip = entry.clip;
+        source.loop = false;
+        source.volume = entry.volume * SettingsVolume(false);
+        source.Play();
+
+        StartCoroutine(ReturnToPool(source, entry.clip.length));
+    }
+
+    /// <summary>특정 오브젝트의 AudioSource 로 한 번 재생한다.</summary>
+    public void PlaySoundOnObject(string id, GameObject obj)
+    {
+        if (!TryGetEntry(id, out SoundEntry entry)) return;
+
+        AudioSource source = obj.GetComponent<AudioSource>();
+        if (source == null) source = obj.AddComponent<AudioSource>();
+
+        source.clip = entry.clip;
+        source.volume = entry.volume * SettingsVolume(false);
+        source.Play();
+    }
+
+    // =================================================================================
+    //  내부
+    // =================================================================================
+
+    /// <summary>
+    /// 재생할 수 있는 항목을 찾는다. 표에 없으면 에러, 클립이 비어 있으면 경고를 ID 마다 한 번만 남긴다.
+    /// 소리가 없다고 대화가 멈추면 안 되므로 예외는 던지지 않는다.
+    /// </summary>
+    private bool TryGetEntry(string id, out SoundEntry entry)
+    {
+        if (_table == null) _table = Addressables.LoadAssetAsync<SoundTable>(SoundTableAddress).WaitForCompletion();
+
+        entry = _table != null ? _table.Find(id) : null;
+        if (entry != null && entry.clip != null) return true;
+
+        if (_reportedIds.Add(id))
+        {
+            if (_table == null) Debug.LogError($"[SoundManager] SoundTable 을 불러오지 못했습니다: {SoundTableAddress}");
+            else if (entry == null) Debug.LogError($"[SoundManager] SoundTable 에 없는 ID 입니다: {id}");
+            else Debug.LogWarning($"[SoundManager] {id} 에 연결된 클립이 없어 소리 없이 넘어갑니다.");
         }
+        return false;
+    }
+
+    private Voice StartVoice(AudioClip clip, float volume, bool isBgm, float fadeDuration)
+    {
+        Voice voice = new Voice
+        {
+            source = TakeSource(),
+            isBgm = isBgm,
+            volume = volume,
+            fade = 0f,
+            fadeSpeed = 1f / Mathf.Max(fadeDuration, 0.01f),
+        };
+
+        voice.source.clip = clip;
+        voice.source.loop = true;
+        ApplyVolume(voice);
+        voice.source.Play();
+
+        _voices.Add(voice);
+        return voice;
+    }
+
+    /// <summary>서서히 줄인다. 다 줄면 Update 가 정리한다.</summary>
+    private static void FadeOut(Voice voice, float duration) => voice.fadeSpeed = -1f / Mathf.Max(duration, 0.01f);
+
+    private static void ApplyVolume(Voice voice) =>
+        voice.source.volume = voice.fade * voice.volume * SettingsVolume(voice.isBgm);
+
+    private static float SettingsVolume(bool isBgm)
+    {
+        DataManager data = DataManager.Instance; // 종료 중에는 null
+        if (data == null) return 1f;
+
+        GameSettings settings = data.CurrentSettings;
+        return settings.MasterVolume * (isBgm ? settings.BgmVolume : settings.SfxVolume);
+    }
+
+    /// <summary>풀에서 하나 꺼낸다. 남은 것이 없으면 새로 만들고, 다 쓰면 그것도 풀에 들어간다.</summary>
+    private AudioSource TakeSource()
+    {
+        AudioSource source = audioSourcePool.Count > 0 ? audioSourcePool.Dequeue() : CreateSource();
+        source.enabled = true;
+        return source;
+    }
+
+    private void ReleaseSource(AudioSource source)
+    {
+        source.Stop();
+        source.clip = null;
+        source.enabled = false;
+        audioSourcePool.Enqueue(source);
     }
 
     private IEnumerator ReturnToPool(AudioSource source, float delay)
     {
-        yield return new WaitForSeconds(delay);
-        source.enabled = false;
-        source.volume = 1.0f;
-        audioSourcePool.Enqueue(source);
+        yield return new WaitForSecondsRealtime(delay);
+        ReleaseSource(source);
     }
 }

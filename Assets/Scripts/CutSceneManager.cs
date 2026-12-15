@@ -149,7 +149,6 @@ public class CutSceneManager : MonoBehaviour
 
     public void PlayCutScene(CutSceneType type, Action<ACutScene> onReady = null)
     {
-        RequestCount++;
         StartCoroutine(PlayCutSceneRoutine(type, onReady));
     }
 
@@ -167,11 +166,6 @@ public class CutSceneManager : MonoBehaviour
     //    - 다음이 대화가 아니면 (자유 탐색 등)            : StoryDirector 가 DismissAll 로 걷는다.
     //  그래서 Ink 를 쓸 때 앞 대화가 어떻게 끝났는지 기억할 필요가 없다.
     // =================================================================================
-
-    /// <summary>
-    /// 지금까지 PlayCutScene 이 불린 횟수. 두 시점의 값을 비교해 "그 사이에 컷씬 요청이 있었는가"를 안다.
-    /// </summary>
-    public static int RequestCount { get; private set; }
 
     /// <summary>
     /// 이미 있는 CutSceneManager. Instance 와 달리 없다고 새로 만들지 않는다. 없으면 null.

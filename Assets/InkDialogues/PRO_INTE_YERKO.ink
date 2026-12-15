@@ -1,5 +1,7 @@
 ﻿EXTERNAL PlayBGM(string)
 EXTERNAL PlaySFX(string)
+EXTERNAL PlayLoop(string)
+EXTERNAL StopLoop(string)
 EXTERNAL UpdateStatusRecoveryCount(bool)
 EXTERNAL AddIntel(int)
 EXTERNAL AddCreativeFlagCount()
@@ -23,7 +25,7 @@ VAR choice_005 = -1
 발레스카 시골 억양. 남부 출신인가. # speaker: 2
 수사관은 지금 한 마디도 못 알아들었을 것이다.
 
-~PlayBGM("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING")
 
 * ["예르코 드라간이라고 합니다." # language: Osten]
     ~AddIntel(2)
@@ -48,7 +50,7 @@ VAR choice_005 = -1
 
 거부한다고 했는데 저 반응은 뭡니까. # speaker: 0 # language: Osten
 
-~PlaySFX("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING")
 걸렸다. # speaker: 2 # popupAfter: ImmedDetected
 
 * ["이름을 밝혔습니다. 예르코 드라간이라고 합니다. 전달 과정에서 오류가 있었습니다." # language: Osten]
@@ -69,7 +71,7 @@ VAR choice_005 = -1
 욕설이 섞였다. # speaker: 2
 공포가 배어 있다.
 
-~PlaySFX("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING")
 
 * ["17번 국경 수비대 소속이라고 합니다." # language: Osten]
     ~UpdateStatusRecoveryCount(true)
@@ -106,7 +108,8 @@ VAR choice_005 = -1
     (연출) 수사관이 눈살을 더 깊이 찌푸리며 예르코를 다시 본다. # speaker: 2
     (연출) 예르코, 굳은 채로 손이 더 강하게 떨리기 시작한다. # speaker: 2
     위험하다. # speaker: 2
-    ~PlaySFX("CLOCK_TICKING_LOUD")
+    ~StopLoop("CLOCK_TICKING")
+    ~PlayLoop("CLOCK_TICKING_LOUD")
 }   
 -> Choice_003
 
@@ -126,7 +129,8 @@ VAR choice_005 = -1
 수사관의 말을 바꾼다는 건
 처음부터 오스텐을 속이는 거다.
 
-~PlaySFX("CLOCK_TICKING_LOUD")
+~StopLoop("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING_LOUD")
 
 * ["협조하지 않으면 오늘 밤이 마지막이 될 거라고 합니다." # language: Valeska]
     ~previous_state = GetObjectiveState()
@@ -169,14 +173,15 @@ VAR choice_005 = -1
 
     위험하다. # speaker: 2
 
-    ~PlaySFX("CLOCK_TICKING_LOUD")
+    ~PlayLoop("CLOCK_TICKING_LOUD")
 - else:
     예르코, 반응이 없다. 이미 한계를 넘었다. # speaker: 2
     (연출) 눈이 초점을 잃는다. # speaker: 2
 
     한계다. 이 이상은 무너진다. # speaker: 2
    
-    ~PlaySFX("CLOCK_TICKING_MAXIMUM")
+    ~StopLoop("CLOCK_TICKING_LOUD")
+    ~PlayLoop("CLOCK_TICKING_MAXIMUM")
 }
 -> Choice_004
 
@@ -190,7 +195,9 @@ VAR choice_005 = -1
 지금 뭐라고 했습니까. # speaker: 0 # language: Osten
 전달하십시오. # speaker: 0 # language: Osten
 
-~PlaySFX("CLOCK_TICKING")
+~StopLoop("CLOCK_TICKING_LOUD")
+~StopLoop("CLOCK_TICKING_MAXIMUM")
+~PlayLoop("CLOCK_TICKING")
 
 { GetObjectiveState():
     - "GREEN": -> Choice_004_GREEN
@@ -260,7 +267,7 @@ VAR choice_005 = -1
 알 리가 없다.
 문제는 어떻게 끌어내느냐다.
 
-~PlaySFX("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING")
 
 * ["교전 당시 병력 규모가 어느 정도였습니까." # speaker: 2 # language: Valeska]
     { GetObjectiveState():
@@ -308,7 +315,7 @@ VAR choice_005 = -1
 있는 걸 최대한 그럴싸하게 포장해야 한다. # speaker: 2
 아니면 없는 걸 만들거나. # speaker: 2
 
-~PlaySFX("CLOCK_TICKING")
+~PlayLoop("CLOCK_TICKING")
 
 {
 - GetObjectiveState() == "GREEN" and choice_005 == 1:
@@ -386,7 +393,7 @@ VAR choice_005 = -1
 === Interpret_END ===
 이상입니다. # speaker: 0 # language: Osten
 
-~PlaySFX("CLOCK_TICKING_FADE_OUT")
+~StopLoop("CLOCK_TICKING")
 
 (연출) 군인들이 들어와 예르코를 데리고 나간다. # speaker: 2
 (연출) 예르코, 나가면서 데미안을 한 번 본다.
