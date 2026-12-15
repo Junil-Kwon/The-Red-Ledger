@@ -7,7 +7,6 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.AddressableAssets;
 using TMPro;
-using StoryFlags; // StoryFlag enum이 정의된 네임스페이스를 임포트
 
 public class DialogueManager : Singleton<DialogueManager>
 {
@@ -50,27 +49,26 @@ public class DialogueManager : Singleton<DialogueManager>
     /// </summary>
     public bool IsEventPlaying => _isEventPlaying;
 
+    /// <summary>
+    /// 대화가 재생 중인가. PlayDialogue 부터 EndDialogue 까지 true 다 (선택지를 고르는 동안에도 true).
+    /// 탐색 파트가 이 값을 보고 대화 중에는 커서 이동과 상호작용을 잠그고, 대화창을 띄웠다 내린다.
+    /// </summary>
+    public bool IsDialoguePlaying { get; private set; }
+
+    // PlayDialogue 직후, 아직 첫 줄을 읽기 전인가. 앞 대화가 남긴 컷씬을 걷을지 판단하는 데 쓴다.
+    private bool _isAtDialogueStart = false;
+
     private Coroutine _dialogueCoroutine;
     public Action OnDialogueEnd; // 대화 종료 시 호출될 액션
 
     void OnEnable()
     {
-        /*
-        if (InputManager.Input != null)
-        {
-            InputManager.Input.Player.Click.performed += HandleClick;
-            InputManager.Input.Player.Interact.performed += HandleInteract;
-        }
-        */
+        //SubscribeInput();
     }
 
     void OnDisable()
     {
-        if (InputManager.Input != null)
-        {
-            InputManager.Input.Player.Click.performed -= HandleClick;
-            InputManager.Input.Player.Interact.performed -= HandleInteract;
-        }
+        UnsubscribeInput();
     }
 
     protected override void Awake()
@@ -95,6 +93,30 @@ public class DialogueManager : Singleton<DialogueManager>
     }
 
     // =================== 입력 methods ===================
+    private void SubscribeInput()
+    {
+        if (InputManager.Input == null) return;
+
+        PlayActions.DialogueActions actions = InputManager.Input.Dialogue;
+        actions.Click.performed += HandleClick;
+        actions.Advance.performed += HandleAdvance;
+        actions.Choice1.performed += HandleChoice1;
+        actions.Choice2.performed += HandleChoice2;
+        actions.Choice3.performed += HandleChoice3;
+    }
+
+    private void UnsubscribeInput()
+    {
+        if (InputManager.Input == null) return;
+
+        PlayActions.DialogueActions actions = InputManager.Input.Dialogue;
+        actions.Click.performed -= HandleClick;
+        actions.Advance.performed -= HandleAdvance;
+        actions.Choice1.performed -= HandleChoice1;
+        actions.Choice2.performed -= HandleChoice2;
+        actions.Choice3.performed -= HandleChoice3;
+    }
+
     private void HandleClick(InputAction.CallbackContext ctx)
     {
         //Debug.Log("HandleClick called");
@@ -105,29 +127,17 @@ public class DialogueManager : Singleton<DialogueManager>
         SkipLine();
     }
 
-    private void HandleInteract(InputAction.CallbackContext ctx)
+    private void HandleAdvance(InputAction.CallbackContext ctx)
     {
-        //Debug.Log("HandleInteraction called");
-
         if (_isEventPlaying)
-            return; // 이벤트 진행 중일 때는 상호작용 무시
+            return; // 이벤트 진행 중일 때는 대사 넘기기 무시
 
-        switch(ctx.control.displayName)
-        {
-            case "Space":
-            case "Enter":
-                SkipLine();
-                break;
-            case "1":
-            case "2":
-            case "3":
-                ChooseChoiceByKey(ctx.control.displayName);
-                break;
-            default:
-                // 다른 상호작용 키에 대한 처리 (예: E키로 대화 시작 등)
-                break;
-        }
+        SkipLine();
     }
+
+    private void HandleChoice1(InputAction.CallbackContext ctx) => ChooseChoiceByKey(0);
+    private void HandleChoice2(InputAction.CallbackContext ctx) => ChooseChoiceByKey(1);
+    private void HandleChoice3(InputAction.CallbackContext ctx) => ChooseChoiceByKey(2);
 
     // =================== 대화 시스템 methods ===================
 
@@ -154,11 +164,15 @@ public class DialogueManager : Singleton<DialogueManager>
         */
         
         TextMeshProUGUI textBox = GameObject.FindWithTag("DialogueTextBox")?.GetComponent<TextMeshProUGUI>();
-        TextBoxRouter.Instance.BeginLayer("baseLayer"); // 기본 레이어 시작
 
         if (textBox != null)
         {
-            TextBoxRouter.Instance.RegisterTextBox(0, textBox);
+            // 맨 아래 기본 레이어에 씬의 대화창을 등록한다. (레이어를 새로 쌓지 않는 이유는 TextBoxRouter.BaseLayer 참고)
+            TextBoxRouter.Instance.BaseLayer.Set(0, textBox);
+
+            // 새 대화는 빈 대화창에서 시작한다. 앞 대화의 마지막 대사가 남아 있으면
+            // 덮여 있던 화면이 걷히는 동안 그 대사가 먼저 드러난다.
+            textBox.text = "";
         }
         else
         {
@@ -222,17 +236,12 @@ public class DialogueManager : Singleton<DialogueManager>
         _nextTextColor = Color.black;
     }
 
-    void ChooseChoiceByKey(string key)
+    void ChooseChoiceByKey(int choiceIndex)
     {
-        int choiceIndex = key switch
-        {
-            "1" => 0,
-            "2" => 1,
-            "3" => 2,
-            _ => -1
-        };
+        if (_isEventPlaying)
+            return; // 이벤트 진행 중일 때는 선택지 입력 무시
 
-        if (!_currentChoices[choiceIndex].activeSelf) // 쿨타임이 있다면 수정 필요
+        if (choiceIndex >= _currentChoices.Count || !_currentChoices[choiceIndex].activeSelf) // 쿨타임이 있다면 수정 필요
             return; // 대화 진행 중이 아니면 선택지 입력 무시
 
         _currentChoices[choiceIndex].GetComponent<Button>().onClick.Invoke(); // 해당 선택지 버튼의 클릭 이벤트 강제 호출
@@ -387,12 +396,10 @@ public class DialogueManager : Singleton<DialogueManager>
             return;
         }
         //_playerSpeechPanel.SetActive(true);
-        if (InputManager.Input != null)
-        {
-            InputManager.Input.Player.Click.performed += HandleClick;
-            InputManager.Input.Player.Interact.performed += HandleInteract;
-        }
+        SubscribeInput();
         
+        IsDialoguePlaying = true;
+        _isAtDialogueStart = true;
         _dialogueCoroutine = StartCoroutine(ContinueStory());
     }
     
@@ -401,10 +408,21 @@ public class DialogueManager : Singleton<DialogueManager>
         // 텍스트 출력
         while (_story.canContinue)
         {
+            int cutSceneRequestsBefore = CutSceneManager.RequestCount;
+
             string text = _story.Continue();
             _processedText = text.Trim();
 
             ProcessTags(_story.currentTags);
+
+            // 이 대화의 첫 줄을 막 읽었다. Ink 가 첫 대사 전에 PlayCutScene 을 불렀다면 방금의 Continue 안에서 실행됐다.
+            //   불렀다   → 이 대화가 화면을 직접 다룬다 (앞 대화가 덮어 둔 화면을 이어받는 경우 포함). 손대지 않는다.
+            //   안 불렀다 → 앞 대화가 남긴 컷씬이 있으면 걷고 나서 첫 대사를 시작한다.
+            if (_isAtDialogueStart)
+            {
+                _isAtDialogueStart = false;
+                if (CutSceneManager.RequestCount == cutSceneRequestsBefore) ReleaseLeftoverCutScenes();
+            }
             
             yield return null;
             yield return new WaitUntil(() => _isEventPlaying == false); // 대기 시간 적용 여부 확인
@@ -423,6 +441,14 @@ public class DialogueManager : Singleton<DialogueManager>
             yield return new WaitUntil(() => !_isWaitingForAdvance && !_isEventPlaying); // 대기 시간 적용 여부 확인
         }
         
+        // 대사 한 줄 없이 곧바로 선택지로 시작하는 대화도 남은 컷씬은 걷고 시작한다.
+        if (_isAtDialogueStart)
+        {
+            _isAtDialogueStart = false;
+            ReleaseLeftoverCutScenes();
+            yield return new WaitUntil(() => _isEventPlaying == false);
+        }
+
         // 선택지 표시
         bool choicesAvailable = DisplayChoices();
 
@@ -430,6 +456,22 @@ public class DialogueManager : Singleton<DialogueManager>
         {
             EndDialogue();
         }
+    }
+
+    /// <summary>
+    /// 앞 대화가 남긴 화면 상태를 정리한다. 새 대화가 컷씬을 직접 다루지 않고 시작할 때 불린다.
+    ///   - 글자색 : 컷씬이 바꿔 둔 기본 글자색을 원래대로. (씬이 바뀌어 컷씬은 사라졌는데 색만 남는 경우도 여기서 풀린다)
+    ///   - 컷씬   : 화면에 남아 있으면 서서히 걷는다. 다 걷힐 때까지 대사 진행과 입력을 잠근다.
+    /// 왜 대화가 끝날 때가 아니라 시작할 때 하는지는 CutSceneManager 의 "대화 경계에서의 정리" 주석 참고.
+    /// </summary>
+    private void ReleaseLeftoverCutScenes()
+    {
+        _defaultTextColor = _baseTextColor;
+
+        if (!CutSceneManager.HasShowingCutScene) return;
+
+        BeginEvent();
+        CutSceneManager.DismissAll(immediate: false, onComplete: EndEvent);
     }
 
     void SkipLine()
@@ -596,7 +638,10 @@ public class DialogueManager : Singleton<DialogueManager>
             choicebtn.gameObject.SetActive(true);
 
             choicebtn.SetText(choice.text);
-            choicebtn.SetTextColor(_nextTextColor);
+            // language 태그가 있으면 그 언어의 색으로, 없으면 프리팹의 원래 색으로 보여 준다.
+            // (_nextTextColor 가 Color.clear 인 채로 칠하면 글자가 투명해져 보이지 않는다)
+            if (_nextTextColor == Color.clear) choicebtn.ResetTextColor();
+            else choicebtn.SetTextColor(_nextTextColor);
 
             choicebtn.GetComponent<Button>().onClick.AddListener(() => {
                 OnChoiceSelected(choiceIndex);
@@ -664,11 +709,7 @@ public class DialogueManager : Singleton<DialogueManager>
     {
         Debug.Log($"대화 종료 (콜백 호출: {endedNormally})");
 
-        if (InputManager.Input != null)
-        {
-            InputManager.Input.Player.Click.performed -= HandleClick;
-            InputManager.Input.Player.Interact.performed -= HandleInteract;
-        }
+        UnsubscribeInput();
         
         // 콜백을 먼저 꺼내고 필드를 비운 뒤에 호출한다.
         // 콜백 안에서 곧바로 다음 대화를 시작하며 OnDialogueEnd 에 새 콜백을 꽂는 경우가 있는데
@@ -676,6 +717,9 @@ public class DialogueManager : Singleton<DialogueManager>
         // 호출 뒤에 null 을 대입하면 그 새 콜백이 지워져 다음 대화가 끝나도 진행이 멈춘다.
         Action onEnd = OnDialogueEnd;
         OnDialogueEnd = null;
+
+        // 콜백보다 먼저 내린다. 콜백 안에서 다음 대화를 바로 시작하면 PlayDialogue 가 다시 true 로 올린다.
+        IsDialoguePlaying = false;
 
         if (endedNormally)
         {

@@ -66,6 +66,26 @@ MonoBehaviour:
     autoSaveAfter: 0
     isGameOver: 0
     jumpToStepId: 
+  - id: PRO_INT
+    displayName: "\uD504\uB864\uB85C\uADF8"
+    kind: 2
+    day: 0
+    timeSlot: 0
+    condition:
+      requiredFlags: []
+      forbiddenFlags: []
+      requiredClues: []
+      requiredSparedCharacters: []
+      minRedStamps: 0
+      maxFadedStamps: 0
+      minDay: 0
+      maxDay: 0
+    dialogue: {fileID: 11400000, guid: d12b25ff07ea4254fabcd2d1e3bcde1c, type: 2}
+    sceneName: InvestigationScene
+    consumesTimeSlot: 0
+    autoSaveAfter: 0
+    isGameOver: 0
+    jumpToStepId: 
   nextChapters: []
   references:
     version: 2

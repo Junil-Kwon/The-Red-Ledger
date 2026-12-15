@@ -202,6 +202,10 @@ public class StoryDirector : Singleton<StoryDirector>
         if (step.kind == EStoryStepKind.FreeExploration)
         {
             // 여기서는 손을 뗀다. 탐색 쪽이 RegisterExplorationAction / SkipTimeSlot / EndExplorationSlot 으로 끝낸다.
+            // 앞 대화가 화면을 덮은 채 끝났다면 여기서 걷는다.
+            // 탐색에는 그 화면을 이어받을 대화가 없으므로, 그대로 두면 덮인 화면에 갇힌다.
+            CutSceneManager.DismissAll();
+
             Debug.Log("[StoryDirector] 자유 탐색 시작. 시간대가 소모되면 EndExplorationSlot() 이 호출되어야 합니다.");
             OnExplorationStarted?.Invoke(step);
             return;

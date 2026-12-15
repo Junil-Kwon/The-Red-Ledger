@@ -32,10 +32,19 @@ public class FadeCutScene : ACutScene
     private TextBoxLayer _layer;
     private Sequence _fadeSequence;
 
+    public override bool IsShowing => _layer != null;
+
+    // Mode 0 = 서서히, Mode 1 = 즉시 (_modeConfigs 참고)
+    public override void Dismiss(bool immediate, Action<ACutScene> onComplete = null) => Hide(immediate ? 1 : 0, onComplete);
+
     public override void Show(int mode, Action<ACutScene> onComplete = null)
     {
         FadeConfig config = _modeConfigs[mode];
         _dialogueTextColor = config.isWhite ? Color.black : Color.white;
+
+        // 이미 덮여 있는 화면을 이어받는 경우에도 색은 요청대로 맞춘다.
+        // (앞 대화가 검은 화면으로 끝났는데 이번 대화가 흰 화면을 요청하는 경우 등)
+        _backgroundImage.color = config.isWhite ? Color.white : Color.black;
 
         if (_layer != null)
         {
@@ -44,7 +53,6 @@ public class FadeCutScene : ACutScene
             return;
         }
 
-        _backgroundImage.color = config.isWhite ? Color.white : Color.black;
         gameObject.SetActive(true);
 
         _layer = TextBoxRouter.Instance.BeginLayer("FadeCutScene");

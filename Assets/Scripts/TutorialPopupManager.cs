@@ -60,10 +60,14 @@ public class TutorialPopupManager : MonoBehaviour
     private string[] _sentences;
     private int _currentSentenceIndex = 0;
     
+    private bool _isOpen = false; // 팝업이 화면에 떠 있는지 (나타나고 사라지는 연출 포함)
     private bool _isTyping = false; // 현재 텍스트 연출 중인지 체크
     private Coroutine _typingCoroutine;
 
     private static TutorialPopupManager _instance;
+
+    /// <summary>팝업이 떠 있는가. Instance 와 달리 매니저가 없는 씬에서 새로 만들지 않는다.</summary>
+    public static bool IsPopupOpen => _instance != null && _instance._isOpen;
 
     public static TutorialPopupManager Instance
     {
@@ -148,6 +152,7 @@ public class TutorialPopupManager : MonoBehaviour
             return;
         }
         
+        _isOpen = true;
         _outerBackground.gameObject.SetActive(true);
         _popupUI.SetActive(true);
 
@@ -159,8 +164,8 @@ public class TutorialPopupManager : MonoBehaviour
             _currentSentenceIndex = 0;
             _onPopupCloseCallback = onCloseCallback;
             
-            InputManager.Input.Player.Click.performed += HandleClick; // 입력 이벤트 등록
-            InputManager.Input.Player.Interact.performed += HandleInteract; // 입력 이벤트 등록
+            InputManager.Input.Dialogue.Click.performed += HandleClick; // 입력 이벤트 등록
+            InputManager.Input.Dialogue.Advance.performed += HandleAdvance; // 입력 이벤트 등록
 
             ShowNextSentence();
         });
@@ -170,6 +175,13 @@ public class TutorialPopupManager : MonoBehaviour
     {
         if (InputManager.IsPointerOverUI()) return; // UI 위에서 클릭한 경우 대화 진행 방지
 
+        Advance();
+    }
+
+    private void HandleAdvance(InputAction.CallbackContext ctx) => Advance();
+
+    private void Advance()
+    {
         if (_isTyping)
         {
             StopCoroutine(_typingCoroutine);
@@ -180,24 +192,6 @@ public class TutorialPopupManager : MonoBehaviour
         {
             _currentSentenceIndex++;
             ShowNextSentence();
-        }
-    }
-
-    private void HandleInteract(InputAction.CallbackContext ctx)
-    {
-        if(ctx.control.displayName is "Space" or "Enter")
-        {
-            if (_isTyping)
-            {
-                StopCoroutine(_typingCoroutine);
-                _popupText.maxVisibleCharacters = 99999; // 스킵 시 모든 글자 표시 (충분히 큰 수 할당)
-                _isTyping = false;
-            }
-            else
-            {
-                _currentSentenceIndex++;
-                ShowNextSentence();
-            }
         }
     }
 
@@ -214,8 +208,8 @@ public class TutorialPopupManager : MonoBehaviour
         {
             ClosePopup();
 
-            InputManager.Input.Player.Click.performed -= HandleClick; // 입력 이벤트 해제
-            InputManager.Input.Player.Interact.performed -= HandleInteract; // 입력 이벤트 해제
+            InputManager.Input.Dialogue.Click.performed -= HandleClick; // 입력 이벤트 해제
+            InputManager.Input.Dialogue.Advance.performed -= HandleAdvance; // 입력 이벤트 해제
         }
     }
 
@@ -250,6 +244,7 @@ public class TutorialPopupManager : MonoBehaviour
             _popupText.text = "";
 
             _sentences = null; // 데이터 초기화
+            _isOpen = false;
 
             // DialogueManager의 잠금을 해제하는 콜백 실행
             _onPopupCloseCallback?.Invoke(); 

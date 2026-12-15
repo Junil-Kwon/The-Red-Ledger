@@ -22,6 +22,28 @@ public class TextBoxRouter
 
     private TextBoxLayer TopLayer => _layers.Count > 0 ? _layers[_layers.Count - 1] : null;
 
+    private TextBoxLayer _baseLayer;
+
+    /// <summary>
+    /// 맨 아래에 깔리는 기본 레이어. 씬의 평소 대화창이 여기에 등록된다. 없으면 만들어 맨 아래에 끼운다.
+    ///
+    /// 대화를 시작할 때마다 레이어를 새로 쌓지 않고 이 레이어 하나를 다시 쓴다.
+    /// 그래야 (1) 대화 횟수만큼 레이어가 끝없이 늘지 않고,
+    ///        (2) 앞 대화가 남긴 컷씬 레이어가 계속 위에 있어서, 덮인 화면을 이어받은 대화의 글자가 컷씬 쪽 텍스트박스로 간다.
+    /// </summary>
+    public TextBoxLayer BaseLayer
+    {
+        get
+        {
+            if (_baseLayer == null || !_layers.Contains(_baseLayer))
+            {
+                _baseLayer = new TextBoxLayer("baseLayer");
+                _layers.Insert(0, _baseLayer);
+            }
+            return _baseLayer;
+        }
+    }
+
     public void RegisterTextBox(int index, TextMeshProUGUI target)
     {
         if (_layers.Count == 0) 

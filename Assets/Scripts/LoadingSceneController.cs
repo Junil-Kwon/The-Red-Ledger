@@ -105,7 +105,7 @@ public class LoadingSceneController : MonoBehaviour
             FadeIn();
         //}
 
-        InputManager.Input?.Disable(); // 로딩 씬에서는 플레이어 입력 비활성화
+        InputManager.SetLoading(true); // 로딩 중에는 입력 비활성화
 
         //로컬 로딩
         AsyncOperation op = SceneManager.LoadSceneAsync(mLoadSceneName);
@@ -150,7 +150,7 @@ public class LoadingSceneController : MonoBehaviour
             //StartCoroutine(Fade(false));
             StartCoroutine(CoFadeOutWhenReleased());
 
-            InputManager.Input?.Enable(); // 씬이 완전히 로드되면 플레이어 입력 활성화
+            InputManager.SetLoading(false); // 씬이 완전히 로드되면 상태에 맞는 입력만 다시 활성화
 
             SceneManager.sceneLoaded -= OnSceneLoaded;
         }

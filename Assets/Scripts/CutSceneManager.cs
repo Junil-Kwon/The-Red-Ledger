@@ -149,7 +149,90 @@ public class CutSceneManager : MonoBehaviour
 
     public void PlayCutScene(CutSceneType type, Action<ACutScene> onReady = null)
     {
+        RequestCount++;
         StartCoroutine(PlayCutSceneRoutine(type, onReady));
+    }
+
+    // =================================================================================
+    //  대화 경계에서의 정리
+    //
+    //  컷씬은 대화가 끝나도 저절로 꺼지지 않는다. 일부러 그렇게 둔다.
+    //  "화면을 덮은 채 끝내고, 다음 대화가 그 화면을 이어받아 걷는" 연출이 있기 때문이다.
+    //    예) PRO001 은 흰 화면으로 덮고 끝나고, PRO002 가 첫 줄에서 그 흰 화면을 서서히 걷는다.
+    //  끝날 때 꺼 버리면 두 대화 사이에 뒤 화면이 한순간 드러난다.
+    //
+    //  대신 "다음에 시작하는 쪽"이 남은 컷씬을 책임진다.
+    //    - 다음 대화가 첫 대사 전에 PlayCutScene 을 부르면 : 그 대화가 이어받는다. 아무것도 하지 않는다.
+    //    - 부르지 않으면                                  : DialogueManager 가 DismissAll 로 걷고 시작한다.
+    //    - 다음이 대화가 아니면 (자유 탐색 등)            : StoryDirector 가 DismissAll 로 걷는다.
+    //  그래서 Ink 를 쓸 때 앞 대화가 어떻게 끝났는지 기억할 필요가 없다.
+    // =================================================================================
+
+    /// <summary>
+    /// 지금까지 PlayCutScene 이 불린 횟수. 두 시점의 값을 비교해 "그 사이에 컷씬 요청이 있었는가"를 안다.
+    /// </summary>
+    public static int RequestCount { get; private set; }
+
+    /// <summary>
+    /// 이미 있는 CutSceneManager. Instance 와 달리 없다고 새로 만들지 않는다. 없으면 null.
+    /// </summary>
+    public static CutSceneManager Existing
+    {
+        get
+        {
+            if (_instance == null) _instance = FindAnyObjectByType<CutSceneManager>();
+            return _instance;
+        }
+    }
+
+    /// <summary>화면에 올라와 있는 컷씬이 하나라도 있는가.</summary>
+    public static bool HasShowingCutScene
+    {
+        get
+        {
+            CutSceneManager manager = Existing;
+            if (manager == null) return false;
+
+            foreach (ACutScene cutScene in manager._cache.Values)
+            {
+                if (cutScene != null && cutScene.IsShowing) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 화면에 올라와 있는 컷씬을 전부 걷는다. 전부 사라지면 onComplete 를 부른다 (걷을 것이 없으면 즉시 부른다).
+    /// immediate 가 false 면 각 컷씬의 기본 연출(페이드 등)로 사라진다.
+    /// </summary>
+    public static void DismissAll(bool immediate = false, Action onComplete = null)
+    {
+        CutSceneManager manager = Existing;
+
+        var showing = new List<ACutScene>();
+        if (manager != null)
+        {
+            foreach (ACutScene cutScene in manager._cache.Values)
+            {
+                if (cutScene != null && cutScene.IsShowing) showing.Add(cutScene);
+            }
+        }
+
+        if (showing.Count == 0)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        int remaining = showing.Count;
+        foreach (ACutScene cutScene in showing)
+        {
+            cutScene.Dismiss(immediate, _ =>
+            {
+                remaining--;
+                if (remaining == 0) onComplete?.Invoke();
+            });
+        }
     }
 
     private IEnumerator PlayCutSceneRoutine(CutSceneType type, Action<ACutScene> onReady)
