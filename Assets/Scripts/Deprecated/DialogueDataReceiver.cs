@@ -99,18 +99,9 @@ public class DialogueDataReceiver : Singleton<DialogueDataReceiver>
         */
 
         // BGM 재생
-        if (dialogueData.bgm != null)
+        if (!string.IsNullOrEmpty(dialogueData.bgmId))
         {
-            var audioSource = GetComponent<AudioSource>();
-            if (audioSource != null)
-            {
-                audioSource.clip = dialogueData.bgm;
-                audioSource.Play();
-            }
-            else
-            {
-                Debug.LogError("AudioSource component not found on DialogueDataReceiver!");
-            }
+            SoundManager.Instance.PlayBGM(dialogueData.bgmId);
         }
     }
     // ================= Lifecycle Methods =================

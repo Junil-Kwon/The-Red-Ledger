@@ -99,17 +99,11 @@ public class SoundManager : Singleton<SoundManager>
     /// <summary>표에서 ID 로 찾아 BGM 을 바꾼다. 이미 같은 곡이면 이어서 재생한다.</summary>
     public void PlayBGM(string id)
     {
-        if (TryGetEntry(id, out SoundEntry entry)) PlayBGM(entry.clip, entry.volume);
-    }
-
-    /// <summary>클립을 직접 지정해 BGM 을 바꾼다. (DialogueData.bgm 처럼 에셋에 클립이 연결된 경우)</summary>
-    public void PlayBGM(AudioClip clip, float volume = 1.0f)
-    {
-        if (clip == null) return;
-        if (_bgm != null && _bgm.source.clip == clip) return;
+        if (!TryGetEntry(id, out SoundEntry entry)) return;
+        if (_bgm != null && _bgm.source.clip == entry.clip) return;
 
         if (_bgm != null) FadeOut(_bgm, _bgmFadeDuration);
-        _bgm = StartVoice(clip, volume, true, _bgmFadeDuration);
+        _bgm = StartVoice(entry.clip, entry.volume, true, _bgmFadeDuration);
     }
 
     // =================================================================================

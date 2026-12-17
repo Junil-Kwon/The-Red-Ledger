@@ -34,6 +34,12 @@ public class FadeCutScene : ACutScene
 
     public override bool IsShowing => _layer != null;
 
+    // 프리팹이 만들어진 직후부터 첫 Show 까지 검은 화면이 먼저 보이지 않게 한다.
+    void Awake()
+    {
+        GetComponent<CanvasGroup>().alpha = 0f;
+    }
+
     // Mode 0 = 서서히, Mode 1 = 즉시 (_modeConfigs 참고)
     public override void Dismiss(bool immediate, Action<ACutScene> onComplete = null) => Hide(immediate ? 1 : 0, onComplete);
 
@@ -69,8 +75,9 @@ public class FadeCutScene : ACutScene
         if (config.isFade)
         {
             // 페이드인이 필요할 때만 시퀀스를 깔끔하게 딱 1번 생성해서 등록
+            // 시작 알파는 트윈이 아니라 직접 대입한다. 0초 트윈을 같은 Group 에 넣으면 다음 트윈의 시작값에 반영되지 않는다.
+            GetComponent<CanvasGroup>().alpha = 0f;
             var seq = Sequence.Create();
-            seq.Group(Tween.Alpha(GetComponent<CanvasGroup>(), 0f, 0f, Ease.Linear)); // 초기 알파값 설정
             seq.Group(Tween.Alpha(GetComponent<CanvasGroup>(), 1f, _fadeDuration, Ease.Linear));
             seq.OnComplete(() => onComplete?.Invoke(this)); // 페이드 인 완료 후 이벤트 진행 중임을 알림
             

@@ -15,4 +15,4 @@ MonoBehaviour:
   inkJSON: {fileID: 4900000, guid: 7c4c090080f4d14498153f80dddb9eea, type: 3}
   backgroundImage: {fileID: 5088316998373936774, guid: b30c0751e35f8504caad3111faae4873, type: 3}
   characterInfos: []
-  bgm: {fileID: 0}
+  bgmId: 

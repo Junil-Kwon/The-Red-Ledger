@@ -46,7 +46,7 @@ public class DialogueManager : Singleton<DialogueManager>
     private float _cueDelay = 0f;
     private readonly List<Coroutine> _delayedCues = new List<Coroutine>();
 
-    // 이번 Continue 에서 Ink 가 PlayCutScene 을 불렀는가.
+    // 이번 Continue 에서 Ink 가 컷씬(PlayCutScene, ShowImage, HideImage)을 불렀는가.
     private bool _cutSceneRequested = false;
 
     /// <summary>
@@ -231,9 +231,9 @@ public class DialogueManager : Singleton<DialogueManager>
         }
 
         // BGM 재생. 비어 있으면 앞 대화의 BGM 을 그대로 이어 간다.
-        if (dialogueData.bgm != null)
+        if (!string.IsNullOrEmpty(dialogueData.bgmId))
         {
-            SoundManager.Instance.PlayBGM(dialogueData.bgm);
+            SoundManager.Instance.PlayBGM(dialogueData.bgmId);
         }
     }
 
@@ -278,7 +278,7 @@ public class DialogueManager : Singleton<DialogueManager>
     void BindExternalFunctions()
     {
         // 소리. ID 는 SoundTable 에셋에 등록된 것을 쓴다.
-        //   PlayBGM  : 대화 도중에 배경음악을 바꾼다. (대화를 시작할 때의 곡은 DialogueData.bgm)
+        //   PlayBGM  : 대화 도중에 배경음악을 바꾼다. (대화를 시작할 때의 곡은 DialogueData.bgmId)
         //   PlaySFX  : 한 번 나고 끝나는 소리
         //   PlayLoop : StopLoop 로 멈출 때까지 반복되는 소리. 멈추지 않고 대화가 끝나면 EndDialogue 가 멈춘다.
         _story.BindExternalFunction("PlayBGM", (string id) => {
@@ -308,38 +308,18 @@ public class DialogueManager : Singleton<DialogueManager>
             RunCue(null); // 뒤에 아무것도 없어도 이 시간만큼은 대사 진행을 잠근다
         });
 
-        // PlayCutScene 은 Ink 파일마다 선언이 다르다.
-        //   신형: EXTERNAL PlayCutScene(string)        → ~PlayCutScene("FadeInIMD")
-        //   구형: EXTERNAL PlayCutScene(string, bool)  → ~PlayCutScene("FadeIn", true)   (bool = 서서히 페이드할지)
-        // BindExternalFunction 은 인자 수가 고정이라 구형 파일에서 "expected one argument" 예외가 난다.
-        // General 버전으로 묶으면 인자 수와 상관없이 받을 수 있으므로 두 형식을 모두 지원한다.
+        // 화면을 덮고 걷는 페이드. 이름은 CutSceneType 에 있는 것을 쓴다. 예) ~PlayCutScene("FadeInSTD")
         //
-        // lookaheadSafe 는 반드시 false 로 둔다.
+        // BindExternalFunction 의 lookaheadSafe 는 기본값(false)으로 둔다.
         //   Ink 는 대사 한 줄을 내보낸 직후 "다음 줄이 글루(<>)로 이어 붙는지" 확인하려고 뒤를 미리 읽는다(lookahead).
-        //   lookaheadSafe 가 true 면 그 미리 읽기 중에도 외부 함수를 실행해 버려서,
+        //   true 면 그 미리 읽기 중에도 외부 함수를 실행해 버려서,
         //   "나는 특별하지 않다는 것을." 바로 뒤의 ~PlayCutScene("FadeOutSTD") 가 대사가 화면에 뜨기도 전에 돌아간다.
         //   false 면 Ink 가 함수 호출 앞에서 멈추고, 플레이어가 대사를 넘긴 다음 Continue 에서 실행한다.
-        //   (typed BindExternalFunction 은 기본값이 false 인데 General 버전만 기본값이 true 라 명시해야 한다)
-        _story.BindExternalFunctionGeneral("PlayCutScene", lookaheadSafe: false, func: (object[] args) => {
-            if (args == null || args.Length == 0 || !(args[0] is string cutSceneName))
-            {
-                Debug.LogError("PlayCutScene: 첫 번째 인자는 컷씬 이름(string)이어야 합니다.");
-                return null;
-            }
-
-            CutSceneType type;
-            if (args.Length >= 2 && args[1] is bool isFade)
-            {
-                if (!TryMapLegacyCutScene(cutSceneName, isFade, out type))
-                {
-                    Debug.LogError($"잘못된 컷씬 타입(구형 2인자 형식): {cutSceneName}, {isFade}");
-                    return null;
-                }
-            }
-            else if (!Enum.TryParse(cutSceneName, true, out type))
+        _story.BindExternalFunction("PlayCutScene", (string cutSceneName) => {
+            if (!Enum.TryParse(cutSceneName, true, out CutSceneType type))
             {
                 Debug.LogError($"잘못된 컷씬 타입: {cutSceneName}");
-                return null;
+                return;
             }
 
             _cutSceneRequested = true;
@@ -349,9 +329,26 @@ public class DialogueManager : Singleton<DialogueManager>
                 _defaultTextColor = cutScene?.DialogueTextColor ?? _baseTextColor;
                 EndEvent();
             }));
-            return null;
         });
         
+        // 직접 그린 그림을 화면에 띄우고 걷는다. ID 는 CutSceneImageTable 에셋에 등록된 것을 쓴다.
+        // 이미 떠 있을 때 ShowImage 를 다시 부르면 그림만 서서히 바뀐다. 자세한 규칙은 ImageCutScene 참고.
+        //   그림만     : ~ShowImage("A") ~Wait(2) ~HideImage()
+        //   그림과 대사 : ~ShowImage("A") 다음에 평소처럼 대사를 쓴다
+        _story.BindExternalFunction("ShowImage", (string id) => {
+            Debug.Log($"ShowImage called with: {id}");
+            _cutSceneRequested = true;
+            BeginEvent();
+            RunCue(() => CutSceneManager.Instance.ShowImage(id, EndEvent));
+        });
+
+        _story.BindExternalFunction("HideImage", () => {
+            Debug.Log("HideImage called");
+            _cutSceneRequested = true;
+            BeginEvent();
+            RunCue(() => CutSceneManager.Instance.HideImage(EndEvent));
+        });
+
         _story.BindExternalFunction("UpdateStatusRecoveryCount", (bool value) => {
             Debug.Log($"UpdateStatusRecoveryCount called with: {value}");
             InkStatusManager.Instance?.UpdateStatusRecoveryCount(value);
@@ -408,21 +405,6 @@ public class DialogueManager : Singleton<DialogueManager>
         yield return new WaitForSeconds(delay);
         cue?.Invoke();
         EndEvent();
-    }
-
-    /// <summary>
-    /// 구형 Ink 의 ("FadeIn" / "FadeOut" / "FadeInWhite", isFade) 조합을 현재 CutSceneType 으로 옮긴다.
-    /// isFade = true 는 서서히(STD), false 는 즉시(IMD). 신형 이름을 bool 과 함께 쓴 경우도 그대로 통과시킨다.
-    /// </summary>
-    private static bool TryMapLegacyCutScene(string name, bool isFade, out CutSceneType type)
-    {
-        switch (name.Trim().ToLowerInvariant())
-        {
-            case "fadein":      type = isFade ? CutSceneType.FadeInSTD      : CutSceneType.FadeInIMD;      return true;
-            case "fadeinwhite": type = isFade ? CutSceneType.FadeInWhiteSTD : CutSceneType.FadeInWhiteIMD; return true;
-            case "fadeout":     type = isFade ? CutSceneType.FadeOutSTD     : CutSceneType.FadeOutIMD;     return true;
-            default:            return Enum.TryParse(name, true, out type);
-        }
     }
 
     public void PlayDialogue()
@@ -704,6 +686,8 @@ public class DialogueManager : Singleton<DialogueManager>
             return false;
         }
 
+        RaiseChoicesAboveImage(choiceContainer);
+
         // 현재 선택지 버튼 수가 부족하면 새로 생성
         while (_currentChoices.Count < requiredCount)
         {   
@@ -715,6 +699,26 @@ public class DialogueManager : Singleton<DialogueManager>
         }
 
         return true;
+    }
+
+    // 이미지 컷씬(10)보다 위, 페이드(20)보다 아래.
+    private const int ChoiceSortingOrder = 15;
+
+    /// <summary>
+    /// 선택지가 이미지 컷씬 위에 보이고 눌리게 한다. 선택지는 대화창과 같은 캔버스에 있어 그대로 두면 그림에 가려진다.
+    /// 씬마다 따로 설정하지 않아도 되도록, 전용 캔버스가 없으면 여기서 붙인다.
+    /// </summary>
+    private static void RaiseChoicesAboveImage(GameObject choiceContainer)
+    {
+        if (choiceContainer.GetComponent<Canvas>() != null) return;
+
+        Canvas parentCanvas = choiceContainer.GetComponentInParent<Canvas>();
+        Canvas canvas = choiceContainer.AddComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = ChoiceSortingOrder;
+        if (parentCanvas != null) canvas.additionalShaderChannels = parentCanvas.additionalShaderChannels; // TMP 글자에 필요
+
+        choiceContainer.AddComponent<GraphicRaycaster>(); // 캔버스가 나뉘면 클릭 판정도 따로 있어야 한다
     }
 
     private void OnPopupClosed()

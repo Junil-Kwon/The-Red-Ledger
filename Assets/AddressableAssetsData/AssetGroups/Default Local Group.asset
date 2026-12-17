@@ -15,6 +15,16 @@ MonoBehaviour:
   m_GroupName: Default Local Group
   m_GUID: 264badc5106261748ab9b8c1d9c4ff3a
   m_SerializeEntries:
+  - m_GUID: 1f50ea587542e85429963c1d049f0add
+    m_Address: Assets/ScriptableObjects/CutScene/CutSceneImageTable.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 546f0a0f28d059d40b1c06f58e54f160
+    m_Address: Assets/Images/CutScene/TestImageC.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9fe9441608c855041a3b68b56da2a24b
     m_Address: Assets/Prefabs/LoadingUI.prefab
     m_ReadOnly: 0
@@ -25,13 +35,28 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c6a87092fe78f244eae7c60dfc37a364
+    m_Address: Assets/Prefabs/Image Canvas.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cc6514e01c7d65548873d386ae9efacf
     m_Address: Assets/Prefabs/ChoiceButton.prefab
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ce141a06ee763a143b306c1a6dfba3fd
+    m_Address: Assets/Images/CutScene/TestImageA.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ea9fd6467312ddf47adb22f34ef815d9
     m_Address: Assets/Prefabs/Fade Canvas.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fd6041c2d23d87f4caa1c17ada2ab919
+    m_Address: Assets/Images/CutScene/TestImageB.png
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

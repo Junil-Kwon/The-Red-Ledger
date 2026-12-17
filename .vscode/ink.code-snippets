@@ -1,0 +1,68 @@
+// 자동 생성된 파일입니다. 직접 고치지 마세요. (InkSnippetGenerator.cs)
+{
+  "ShowImage": {
+    "scope": "ink",
+    "prefix": "~ShowImage",
+    "body": "~ShowImage(\"${1|TEST_A,TEST_B,TEST_C|}\")"
+  },
+  "HideImage": {
+    "scope": "ink",
+    "prefix": "~HideImage",
+    "body": "~HideImage()"
+  },
+  "PlayCutScene": {
+    "scope": "ink",
+    "prefix": "~PlayCutScene",
+    "body": "~PlayCutScene(\"${1|FadeInSTD,FadeInIMD,FadeInWhiteSTD,FadeInWhiteIMD,FadeOutSTD,FadeOutIMD|}\")"
+  },
+  "Wait": {
+    "scope": "ink",
+    "prefix": "~Wait",
+    "body": "~Wait(${1:1})"
+  },
+  "PlayBGM": {
+    "scope": "ink",
+    "prefix": "~PlayBGM",
+    "body": "~PlayBGM(\"${1|SNORE,BOOTS_STEP,LOCK_TURN,DOOR_CLOSE,LOCK_CLICK,CLOCK_TICKING,CLOCK_TICKING_LOUD,CLOCK_TICKING_MAXIMUM|}\")"
+  },
+  "PlaySFX": {
+    "scope": "ink",
+    "prefix": "~PlaySFX",
+    "body": "~PlaySFX(\"${1|SNORE,BOOTS_STEP,LOCK_TURN,DOOR_CLOSE,LOCK_CLICK,CLOCK_TICKING,CLOCK_TICKING_LOUD,CLOCK_TICKING_MAXIMUM|}\")"
+  },
+  "PlayLoop": {
+    "scope": "ink",
+    "prefix": "~PlayLoop",
+    "body": "~PlayLoop(\"${1|SNORE,BOOTS_STEP,LOCK_TURN,DOOR_CLOSE,LOCK_CLICK,CLOCK_TICKING,CLOCK_TICKING_LOUD,CLOCK_TICKING_MAXIMUM|}\")"
+  },
+  "StopLoop": {
+    "scope": "ink",
+    "prefix": "~StopLoop",
+    "body": "~StopLoop(\"${1|SNORE,BOOTS_STEP,LOCK_TURN,DOOR_CLOSE,LOCK_CLICK,CLOCK_TICKING,CLOCK_TICKING_LOUD,CLOCK_TICKING_MAXIMUM|}\")"
+  },
+  "AddIntel": {
+    "scope": "ink",
+    "prefix": "~AddIntel",
+    "body": "~AddIntel(${1:1})"
+  },
+  "AddCreativeFlagCount": {
+    "scope": "ink",
+    "prefix": "~AddCreativeFlagCount",
+    "body": "~AddCreativeFlagCount()"
+  },
+  "UpdateStatusRecoveryCount": {
+    "scope": "ink",
+    "prefix": "~UpdateStatusRecoveryCount",
+    "body": "~UpdateStatusRecoveryCount(${1|true,false|})"
+  },
+  "TriggerStoryFlag": {
+    "scope": "ink",
+    "prefix": "~TriggerStoryFlag",
+    "body": "~TriggerStoryFlag(\"${1:FLAG_ID}\")"
+  },
+  "GetObjectiveState": {
+    "scope": "ink",
+    "prefix": "GetObjectiveState",
+    "body": "GetObjectiveState()"
+  }
+}

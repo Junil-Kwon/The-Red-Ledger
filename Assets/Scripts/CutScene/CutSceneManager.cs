@@ -19,6 +19,8 @@ public enum CutSceneType
 public class CutSceneManager : MonoBehaviour
 {
     private string _fadePrefabAddress = "Assets/Prefabs/Fade Canvas.prefab";
+    private const string ImagePrefabAddress = "Assets/Prefabs/Image Canvas.prefab";
+    private const string ImageTableAddress = "Assets/ScriptableObjects/CutScene/CutSceneImageTable.asset";
 
     private readonly struct CutSceneEntry
     {
@@ -149,7 +151,57 @@ public class CutSceneManager : MonoBehaviour
 
     public void PlayCutScene(CutSceneType type, Action<ACutScene> onReady = null)
     {
-        StartCoroutine(PlayCutSceneRoutine(type, onReady));
+        Enqueue(PlayCutSceneRoutine(type, onReady));
+    }
+
+    /// <summary>
+    /// CutSceneImageTable 에 등록된 그림을 띄운다. 이미 그림이 떠 있으면 서서히 바꾼다.
+    /// 페이드가 화면을 덮고 있으면 그 뒤에서 바로 띄운다. 화면에 다 올라오면 onReady 를 부른다 (실패해도 부른다).
+    /// </summary>
+    public void ShowImage(string id, Action onReady = null)
+    {
+        Enqueue(ShowImageRoutine(id, onReady));
+    }
+
+    /// <summary>떠 있는 그림을 걷는다. 페이드가 화면을 덮고 있으면 그 뒤에서 바로 걷는다.</summary>
+    public void HideImage(Action onReady = null)
+    {
+        Enqueue(HideImageRoutine(onReady));
+    }
+
+    // =================================================================================
+    //  요청 순서
+    //
+    //  Ink 는 대사 한 줄이 나오기 전까지의 함수를 한꺼번에 부르므로, 여러 컷씬 요청이 같은 순간에 들어온다.
+    //  부른 순서대로 하나씩, 앞의 것이 끝난 다음에 실행한다.
+    //    예) 검은 화면에서 ~ShowImage("A") ~PlayCutScene("FadeOutSTD")
+    //        동시에 실행하면 그림을 불러오기도 전에 검은 화면이 걷혀 뒤의 배경이 드러난다.
+    // =================================================================================
+
+    private readonly Queue<IEnumerator> _requests = new();
+    private bool _isRunningRequests;
+
+    private void Enqueue(IEnumerator request)
+    {
+        _requests.Enqueue(request);
+        if (!_isRunningRequests) StartCoroutine(RunRequests());
+    }
+
+    private IEnumerator RunRequests()
+    {
+        _isRunningRequests = true;
+        while (_requests.Count > 0)
+            yield return StartCoroutine(_requests.Dequeue());
+        _isRunningRequests = false;
+    }
+
+    /// <summary>실행 중이거나 기다리는 요청을 전부 버린다.</summary>
+    private void CancelRequests()
+    {
+        StopAllCoroutines(); // 이 매니저의 코루틴은 모두 컷씬 요청이다
+        _requests.Clear();
+        _loadingAddresses.Clear();
+        _isRunningRequests = false;
     }
 
     // =================================================================================
@@ -206,6 +258,9 @@ public class CutSceneManager : MonoBehaviour
         var showing = new List<ACutScene>();
         if (manager != null)
         {
+            // 걷는 동안 앞서 요청된 컷씬이 다시 올라오지 않게 한다.
+            manager.CancelRequests();
+
             foreach (ACutScene cutScene in manager._cache.Values)
             {
                 if (cutScene != null && cutScene.IsShowing) showing.Add(cutScene);
@@ -243,8 +298,90 @@ public class CutSceneManager : MonoBehaviour
 
         if (cutScene == null) { onReady?.Invoke(null); yield break; }
 
-        if (entry.IsShow) cutScene.Show(entry.Mode, onReady);
-        else              cutScene.Hide(entry.Mode, onReady);
+        bool isDone = false;
+        Action<ACutScene> onComplete = result =>
+        {
+            isDone = true;
+            onReady?.Invoke(result);
+        };
+
+        if (entry.IsShow) cutScene.Show(entry.Mode, onComplete);
+        else              cutScene.Hide(entry.Mode, onComplete);
+
+        while (!isDone && cutScene != null) yield return null;
+    }
+
+    // =================================================================================
+    //  이미지 컷씬
+    // =================================================================================
+
+    private CutSceneImageTable _imageTable;
+
+    /// <summary>페이드가 화면을 덮고 있는가. 앞 요청이 끝난 뒤에 보므로, 올라와 있으면 완전히 덮인 상태다.</summary>
+    private bool IsCoveredByFade =>
+        _cache.TryGetValue(_fadePrefabAddress, out ACutScene fade) && fade != null && fade.IsShowing;
+
+    private int ImageMode => IsCoveredByFade ? ImageCutScene.ModeImmediate : ImageCutScene.ModeFade;
+
+    private IEnumerator ShowImageRoutine(string id, Action onReady)
+    {
+        if (_imageTable == null)
+        {
+            var tableHandle = Addressables.LoadAssetAsync<CutSceneImageTable>(ImageTableAddress);
+            yield return tableHandle;
+            _imageTable = tableHandle.Result;
+        }
+
+        CutSceneImageEntry entry = _imageTable != null ? _imageTable.Find(id) : null;
+        if (entry == null || !entry.image.RuntimeKeyIsValid())
+        {
+            if (_imageTable == null) Debug.LogError($"CutSceneImageTable 을 불러오지 못했습니다: {ImageTableAddress}");
+            else if (entry == null)  Debug.LogError($"CutSceneImageTable 에 없는 ID 입니다: {id}");
+            else                     Debug.LogError($"CutSceneImageTable 의 {id} 에 그림이 연결되지 않았습니다.");
+
+            onReady?.Invoke(); // 안 부르면 대화가 영원히 멈춘다
+            yield break;
+        }
+
+        ACutScene cutScene = null;
+        yield return StartCoroutine(GetCutSceneRoutine(ImagePrefabAddress, result => cutScene = result));
+
+        if (cutScene is not ImageCutScene imageCutScene) { onReady?.Invoke(); yield break; }
+
+        var spriteHandle = Addressables.LoadAssetAsync<Sprite>(entry.image.RuntimeKey);
+        yield return spriteHandle;
+
+        if (spriteHandle.Status != AsyncOperationStatus.Succeeded)
+        {
+            Debug.LogError($"컷씬 이미지 로드 실패: {id}");
+            Addressables.Release(spriteHandle);
+            onReady?.Invoke();
+            yield break;
+        }
+
+        imageCutScene.SetNextImage(spriteHandle); // 해제는 ImageCutScene 이 맡는다
+
+        bool isDone = false;
+        imageCutScene.Show(ImageMode, _ => isDone = true);
+        while (!isDone && imageCutScene != null) yield return null;
+
+        onReady?.Invoke();
+    }
+
+    private IEnumerator HideImageRoutine(Action onReady)
+    {
+        if (!_cache.TryGetValue(ImagePrefabAddress, out ACutScene cutScene) || cutScene == null || !cutScene.IsShowing)
+        {
+            Debug.LogWarning("HideImage: 떠 있는 이미지가 없습니다.");
+            onReady?.Invoke();
+            yield break;
+        }
+
+        bool isDone = false;
+        cutScene.Hide(ImageMode, _ => isDone = true);
+        while (!isDone && cutScene != null) yield return null;
+
+        onReady?.Invoke();
     }
 
     //OBSOLETE: 동기적 컷씬 로딩 및 실행 방식
@@ -322,6 +459,9 @@ public class CutSceneManager : MonoBehaviour
         Addressables.Release(handle); // 메모리 누수 방지
 
         _cache[address] = cutScene;
+
+        // 불러오느라 길어진 프레임을 넘기고 시작한다. 바로 시작하면 그 시간까지 트윈에 더해져 페이드 앞부분이 건너뛰어진다.
+        yield return null;
         onResult(cutScene);
     }
 

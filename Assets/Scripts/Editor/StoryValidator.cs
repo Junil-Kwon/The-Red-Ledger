@@ -19,6 +19,9 @@ using UnityEngine;
 ///                   dayCount 가 있는데 Briefing 항목이 없음 (도장이 찍히지 않음)
 ///   SoundTable    : 에셋 누락 / 여러 개, ID 비어 있음 / 중복, 클립이 연결되지 않은 ID
 ///   Ink           : PlayBGM / PlaySFX / PlayLoop / StopLoop 에 적은 ID 가 SoundTable 에 없음
+///   CutSceneImageTable : 에셋 누락 / 여러 개, ID 비어 있음 / 중복, 그림이 연결되지 않은 ID
+///   Ink           : ShowImage 에 적은 ID 가 CutSceneImageTable 에 없음
+///   DialogueData  : bgmId 가 SoundTable 에 없음 (비어 있으면 앞 대화의 BGM 을 이어 가는 것이므로 정상)
 /// </summary>
 public static class StoryValidator
 {
@@ -26,6 +29,7 @@ public static class StoryValidator
 
     // ~PlaySFX("BOOTS_STEP") 같은 줄에서 ID 를 꺼낸다. 변수로 넘긴 ID 는 실행해 봐야 알 수 있으므로 검사하지 않는다.
     private static readonly Regex SoundCall = new(@"\b(PlayBGM|PlaySFX|PlayLoop|StopLoop)\s*\(\s*""([^""]*)""\s*\)");
+    private static readonly Regex ImageCall = new(@"\b(ShowImage)\s*\(\s*""([^""]*)""\s*\)");
 
     [MenuItem("Red Ledger/Validate Story Data")]
     public static void Validate()
@@ -185,6 +189,9 @@ public static class StoryValidator
         // ---- 3) SoundTable 과 Ink 의 사운드 ID ----
         ValidateSounds(ref errors, ref warnings);
 
+        // ---- 4) CutSceneImageTable 과 Ink 의 이미지 ID ----
+        ValidateImages(ref errors, ref warnings);
+
         // ---- 결과 ----
         if (errors == 0 && warnings == 0)
             Debug.Log($"[StoryValidator] 통과. 챕터 {allChapters.Count}개, 항목 {globalStepIds.Count}개.");
@@ -229,19 +236,73 @@ public static class StoryValidator
             warnings++;
         }
 
+        ValidateInkIds(SoundCall, ids, nameof(SoundTable), ref errors);
+
+        foreach (DialogueData dialogue in LoadAll<DialogueData>())
+        {
+            if (string.IsNullOrEmpty(dialogue.bgmId) || ids.Contains(dialogue.bgmId)) continue;
+
+            Debug.LogError($"[StoryValidator] {dialogue.name}: bgmId {dialogue.bgmId} 이(가) SoundTable 에 없습니다.", dialogue);
+            errors++;
+        }
+    }
+
+    private static void ValidateImages(ref int errors, ref int warnings)
+    {
+        List<CutSceneImageTable> tables = LoadAll<CutSceneImageTable>();
+        if (tables.Count != 1)
+        {
+            Debug.LogError($"[StoryValidator] CutSceneImageTable 에셋은 하나여야 합니다. 현재 {tables.Count}개.");
+            errors++;
+            if (tables.Count == 0) return;
+        }
+
+        CutSceneImageTable table = tables[0];
+        var ids = new HashSet<string>();
+        var withoutImage = new List<string>();
+
+        for (int i = 0; i < table.entries.Count; i++)
+        {
+            CutSceneImageEntry entry = table.entries[i];
+            if (entry == null || string.IsNullOrWhiteSpace(entry.id))
+            {
+                Debug.LogError($"[StoryValidator] {table.name} entries[{i}]: id 가 비어 있습니다.", table);
+                errors++;
+                continue;
+            }
+            if (!ids.Add(entry.id))
+            {
+                Debug.LogError($"[StoryValidator] {table.name} entries[{i}]: id {entry.id} 이(가) 중복됩니다.", table);
+                errors++;
+            }
+            if (entry.image == null || entry.image.editorAsset == null) withoutImage.Add(entry.id);
+        }
+
+        if (withoutImage.Count > 0)
+        {
+            Debug.LogWarning($"[StoryValidator] {table.name}: 그림이 연결되지 않은 ID {withoutImage.Count}개: {string.Join(", ", withoutImage)}", table);
+            warnings++;
+        }
+
+        ValidateInkIds(ImageCall, ids, nameof(CutSceneImageTable), ref errors);
+    }
+
+    /// <summary>Ink 파일 전체에서 call 에 걸리는 호출을 찾아, 적힌 ID 가 표에 있는지 본다. (그룹 1 = 함수 이름, 그룹 2 = ID)</summary>
+    private static void ValidateInkIds(Regex call, HashSet<string> ids, string tableName, ref int errors)
+    {
         foreach (string path in Directory.GetFiles(InkFolder, "*.ink", SearchOption.AllDirectories))
         {
             string[] lines = File.ReadAllLines(path);
             for (int i = 0; i < lines.Length; i++)
             {
                 string code = lines[i].Split("//")[0]; // 주석 제외
-                foreach (Match match in SoundCall.Matches(code))
+                foreach (Match match in call.Matches(code))
                 {
                     string id = match.Groups[2].Value;
                     if (ids.Contains(id)) continue;
 
                     string assetPath = path.Replace('\\', '/');
-                    Debug.LogError($"[StoryValidator] {assetPath}:{i + 1}: {match.Groups[1].Value} 의 ID {id} 이(가) SoundTable 에 없습니다.",
+                    Debug.LogError($"[StoryValidator] {assetPath}:{i + 1}: {match.Groups[1].Value} 의 ID {id} 이(가) {tableName} 에 없습니다.",
                         AssetDatabase.LoadMainAssetAtPath(assetPath));
                     errors++;
                 }
