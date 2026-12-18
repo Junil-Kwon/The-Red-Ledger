@@ -68,6 +68,14 @@ public class InkSnippetGenerator : AssetPostprocessor
             Snippet("UpdateStatusRecoveryCount", "${1|true,false|}"),
             Snippet("TriggerStoryFlag", "\"${1:FLAG_ID}\""),
             Snippet("GetObjectiveState", isValue: true),
+
+            // 브리핑 (프로파일 그림도 CutSceneImageTable 에 등록한다)
+            Snippet("ShowProfile", TextChoice(images)),
+            Snippet("StampProfile"),
+            Snippet("HideProfile"),
+            Snippet("GetLastObjectiveState", isValue: true),
+            Snippet("GetChapterStamp", isValue: true),
+            Snippet("GetRedStampCount", isValue: true),
         };
 
         var json = new StringBuilder();

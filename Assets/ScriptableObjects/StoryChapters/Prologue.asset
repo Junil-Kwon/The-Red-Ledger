@@ -42,6 +42,7 @@ MonoBehaviour:
       maxDay: 0
     dialogue: {fileID: 11400000, guid: fb4652b806b737a4c873499679ccdd63, type: 2}
     sceneName: InvestigationScene
+    unlocksOnComplete: []
     consumesTimeSlot: 0
     autoSaveAfter: 0
     isGameOver: 0
@@ -62,6 +63,7 @@ MonoBehaviour:
       maxDay: 0
     dialogue: {fileID: 11400000, guid: 643113421d1028a48936bec7032615dc, type: 2}
     sceneName: InvestigationScene
+    unlocksOnComplete: []
     consumesTimeSlot: 0
     autoSaveAfter: 0
     isGameOver: 0
@@ -82,6 +84,49 @@ MonoBehaviour:
       maxDay: 0
     dialogue: {fileID: 11400000, guid: d12b25ff07ea4254fabcd2d1e3bcde1c, type: 2}
     sceneName: InvestigationScene
+    unlocksOnComplete: []
+    consumesTimeSlot: 0
+    autoSaveAfter: 0
+    isGameOver: 0
+    jumpToStepId: 
+  - id: PRO_BRIEF
+    displayName: "\uD504\uB864\uB85C\uADF8"
+    kind: 0
+    day: 0
+    timeSlot: 0
+    condition:
+      requiredFlags: []
+      forbiddenFlags: []
+      requiredClues: []
+      requiredSparedCharacters: []
+      minRedStamps: 0
+      maxFadedStamps: 0
+      minDay: 0
+      maxDay: 0
+    dialogue: {fileID: 11400000, guid: e196536cc5f4f764cbfb37e01111cb4c, type: 2}
+    sceneName: NarrativeScene
+    unlocksOnComplete: []
+    consumesTimeSlot: 0
+    autoSaveAfter: 0
+    isGameOver: 0
+    jumpToStepId: 
+  - id: PRO_NAR
+    displayName: "\uD504\uB864\uB85C\uADF8"
+    kind: 0
+    day: 0
+    timeSlot: 0
+    condition:
+      requiredFlags: []
+      forbiddenFlags: []
+      requiredClues: []
+      requiredSparedCharacters: []
+      minRedStamps: 0
+      maxFadedStamps: 0
+      minDay: 0
+      maxDay: 0
+    dialogue: {fileID: 11400000, guid: 7b0fb99ba78b5fe47a42c98f6ee8fa6f, type: 2}
+    sceneName: NarrativeScene
+    unlocksOnComplete: []
     consumesTimeSlot: 0
     autoSaveAfter: 0
     isGameOver: 0

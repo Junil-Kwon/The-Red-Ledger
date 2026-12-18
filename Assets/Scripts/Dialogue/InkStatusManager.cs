@@ -22,9 +22,15 @@ public class InkStatusManager : MonoBehaviour
 
     public static InkStatusManager Instance { get; private set; }
 
+    // 심문 씬에 놓여 그 씬과 함께 살고 사라진다. 심문 결과는 심문이 끝날 때 StoryDirector 가 세이브에 옮겨 적는다.
     private void Awake()
     {
         Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     /*

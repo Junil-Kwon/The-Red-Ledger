@@ -46,7 +46,7 @@ public class ImageCutScene : ACutScene
     public override bool IsShowing => _layer != null;
 
     // 프리팹이 만들어진 직후부터 첫 Show 까지, 그림을 불러오는 동안 빈 화면이 보이지 않게 한다.
-    void Awake()
+    protected virtual void Awake()
     {
         _canvasGroup.alpha = 0f;
     }
@@ -159,14 +159,19 @@ public class ImageCutScene : ACutScene
             });
     }
 
-    // 대사가 있을 때만 박스를 보인다.
+    /// <summary>대사 박스. 박스를 움직이는 연출을 더하는 쪽(ProfileCutScene)이 쓴다.</summary>
+    protected RectTransform TextPanelRect => _textPanel.rectTransform;
+
+    /// <summary>지금 대사 박스를 보일 것인가. 대사가 있을 때만 보인다.</summary>
+    protected virtual bool ShowsTextPanel => !string.IsNullOrEmpty(_textBox.text);
+
     // 오브젝트를 끄지 않고 배경만 감추는 이유: 꺼진 TMP 는 글자 수를 계산하지 못해 DialogueManager 의 타이핑이 바로 끝나 버린다.
     void LateUpdate()
     {
-        _textPanel.enabled = !string.IsNullOrEmpty(_textBox.text);
+        _textPanel.enabled = ShowsTextPanel;
     }
 
-    void OnDisable()
+    protected virtual void OnDisable()
     {
         _sequence.Stop();
         RemoveTextLayer();

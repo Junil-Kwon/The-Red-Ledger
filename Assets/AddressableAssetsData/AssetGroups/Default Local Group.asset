@@ -25,6 +25,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2b9ddbbefdb87024bb1bec9465087b69
+    m_Address: Assets/Prefabs/Profile Canvas.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 45173b6c9a8c1954f97f4ab468da11ea
+    m_Address: Assets/Images/CutScene/TestProfile.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 52c0b9f61906e9c48b17b114ce9742e6
     m_Address: Assets/Prefabs/PausePopup.prefab
     m_ReadOnly: 0

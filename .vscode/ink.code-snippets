@@ -3,7 +3,7 @@
   "ShowImage": {
     "scope": "ink",
     "prefix": "~ShowImage",
-    "body": "~ShowImage(\"${1|TEST_A,TEST_B,TEST_C|}\")"
+    "body": "~ShowImage(\"${1|TEST_A,TEST_B,TEST_C,PROFILE_YERKO|}\")"
   },
   "HideImage": {
     "scope": "ink",
@@ -74,5 +74,35 @@
     "scope": "ink",
     "prefix": "GetObjectiveState",
     "body": "GetObjectiveState()"
+  },
+  "ShowProfile": {
+    "scope": "ink",
+    "prefix": "~ShowProfile",
+    "body": "~ShowProfile(\"${1|TEST_A,TEST_B,TEST_C,PROFILE_YERKO|}\")"
+  },
+  "StampProfile": {
+    "scope": "ink",
+    "prefix": "~StampProfile",
+    "body": "~StampProfile()"
+  },
+  "HideProfile": {
+    "scope": "ink",
+    "prefix": "~HideProfile",
+    "body": "~HideProfile()"
+  },
+  "GetLastObjectiveState": {
+    "scope": "ink",
+    "prefix": "GetLastObjectiveState",
+    "body": "GetLastObjectiveState()"
+  },
+  "GetChapterStamp": {
+    "scope": "ink",
+    "prefix": "GetChapterStamp",
+    "body": "GetChapterStamp()"
+  },
+  "GetRedStampCount": {
+    "scope": "ink",
+    "prefix": "GetRedStampCount",
+    "body": "GetRedStampCount()"
   }
 }

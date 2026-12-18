@@ -23,7 +23,7 @@ public class DialogueData : ScriptableObject
     public TextAsset inkJSON; // 실행할 Ink 파일
 
     [Header("배경 이미지")]
-    [Tooltip("비워 두면 심문 씬에 놓인 기본 배경을 쓴다")]
+    [Tooltip("비워 두면 씬에 놓인 기본 배경을 쓴다. 내러티브 씬은 기본 배경이 없어 검은 화면이 된다")]
     public Sprite backgroundImage; // 배경 이미지
 
     [Header("심문 무대의 출연진(기본 좌측부터)")]

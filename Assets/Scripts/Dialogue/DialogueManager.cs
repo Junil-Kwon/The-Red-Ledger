@@ -443,13 +443,68 @@ public class DialogueManager : Singleton<DialogueManager>
         _story.BindExternalFunction("GetObjectiveState", () => {
             return InkStatusManager.Instance?.GetObjectiveState();
         });
-        
+
+        // 브리핑. 심문이 끝난 뒤 피심문자 프로파일로 화면을 덮고 이 챕터의 도장을 찍는다.
+        // 프로파일 그림의 ID 는 다른 컷씬 그림과 같이 CutSceneImageTable 에 등록된 것을 쓴다.
+        //   예) ~ShowProfile("PROFILE_YERKO") ~StampProfile() 다음에 베크만의 반응 대사를 쓴다. 대사는 프로파일 위에 나온다.
+        // 어떤 도장이 찍힐지는 Ink 가 정하지 않고 챕터 기록으로 판정한다. (StoryRules.StampOf)
+        _story.BindExternalFunction("ShowProfile", (string id) => {
+            Debug.Log($"ShowProfile called with: {id}");
+            _cutSceneRequested = true;
+            BeginEvent();
+            RunCue(() => CutSceneManager.Instance.ShowProfile(id, EndEvent));
+        });
+
+        _story.BindExternalFunction("StampProfile", () => {
+            Debug.Log("StampProfile called");
+            _cutSceneRequested = true;
+            BeginEvent();
+            RunCue(() => CutSceneManager.Instance.StampProfile(StoryRules.StampOf(CurrentChapterRecord), EndEvent));
+        });
+
+        _story.BindExternalFunction("HideProfile", () => {
+            Debug.Log("HideProfile called");
+            _cutSceneRequested = true;
+            BeginEvent();
+            RunCue(() => CutSceneManager.Instance.HideProfile(EndEvent));
+        });
+
+        // 브리핑의 반응 대사를 가를 때 읽는 값. 심문 씬을 떠난 뒤에도, 불러온 뒤에도 같은 값이 나오도록 세이브에서 읽는다.
+        //   GetLastObjectiveState : 방금 끝난 심문에서 포로의 마지막 상태. "GREEN" / "YELLOW" / "RED" (GetObjectiveState 와 같은 표기)
+        //   GetChapterStamp       : 이 챕터에 찍힐 도장. "RED" / "BLACK" / "FADED"
+        //   GetRedStampCount      : 지난 챕터까지 쌓인 붉은 도장 개수. 이 챕터의 도장은 브리핑이 끝나야 더해진다
+        _story.BindExternalFunction("GetLastObjectiveState", () => {
+            InterrogationRecord last = CurrentChapterRecord?.LastInterrogation;
+            if (last == null) Debug.LogWarning("GetLastObjectiveState: 이 챕터에 끝낸 심문이 없습니다. GREEN 으로 답합니다.");
+            return (last?.finalState ?? InkStatusManager.ObjectiveState.GREEN).ToString().ToUpper();
+        });
+
+        _story.BindExternalFunction("GetChapterStamp", () => {
+            return StoryRules.StampOf(CurrentChapterRecord).ToString().ToUpper();
+        });
+
+        _story.BindExternalFunction("GetRedStampCount", () => {
+            return StoryRules.CountStamps(DataManager.Instance.CurrentSaveData, EStamp.Red);
+        });
+
         _story.BindExternalFunction("SetNextDialogue", (string key) => {
             Debug.Log($"다음 대화 키 지정: {key}");
             //_pendingNextDialogueKey = key;
         });
     }
     
+    /// <summary>
+    /// 지금 챕터의 기록. 아직 없으면 null. 읽기만 하는 쪽에서 쓴다 (GameSaveData.CurrentChapterRecord 는 없으면 빈 기록을 만들어 붙인다).
+    /// </summary>
+    private static ChapterRecord CurrentChapterRecord
+    {
+        get
+        {
+            GameSaveData save = DataManager.Instance.CurrentSaveData;
+            return save?.FindChapterRecord(save.cursor.chapterId);
+        }
+    }
+
     /// <summary>캐릭터를 등장시키거나 퇴장시킨다. 끝날 때까지 다음 대사를 잠근다.</summary>
     private void ChangeCharacter(string id, bool onStage)
     {
@@ -895,14 +950,7 @@ public class DialogueManager : Singleton<DialogueManager>
         // 콜백보다 먼저 내린다. 콜백 안에서 다음 대화를 바로 시작하면 PlayDialogue 가 다시 true 로 올린다.
         IsDialoguePlaying = false;
 
-        if (endedNormally)
-        {
-            // 대화 종료 시 통역 파트였다면 InkStatusManager를 유지
-            InkStatusManager instance = FindAnyObjectByType<InkStatusManager>();
-            if (instance != null) DontDestroyOnLoad(instance.gameObject);
-
-            onEnd?.Invoke(); // 대화 종료 시 액션 호출
-        }
+        if (endedNormally) onEnd?.Invoke(); // 대화 종료 시 액션 호출
     }
 
     // 외부에서 "지금 대화를 강제로 멈춰야 한다"고 판단될 때 호출하는 진입점

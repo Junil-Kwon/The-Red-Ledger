@@ -1738,7 +1738,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cab76abc1be161548808a2bc10eca06c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DialogueTrigger
-  _dialogueData: {fileID: 11400000, guid: fb4652b806b737a4c873499679ccdd63, type: 2}
+  _dialogueData: {fileID: 11400000, guid: d12b25ff07ea4254fabcd2d1e3bcde1c, type: 2}
 --- !u!4 &1699864497
 Transform:
   m_ObjectHideFlags: 0

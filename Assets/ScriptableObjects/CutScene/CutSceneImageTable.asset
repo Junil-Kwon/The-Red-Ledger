@@ -37,3 +37,13 @@ MonoBehaviour:
       m_SubObjectType: 
       m_SubObjectGUID: 
       m_EditorAssetChanged: 0
+  - id: PROFILE_YERKO
+    memo: "\uD14C\uC2A4\uD2B8\uC6A9 \uD53C\uC2EC\uBB38\uC790 \uD504\uB85C\uD30C\uC77C
+      (\uC608\uB974\uCF54)"
+    image:
+      m_AssetGUID: 45173b6c9a8c1954f97f4ab468da11ea
+      m_SubObjectName: TestProfile
+      m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1

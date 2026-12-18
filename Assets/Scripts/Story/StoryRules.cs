@@ -43,12 +43,12 @@ public static class StoryRules
         if (record == null) return EStamp.Black;
 
         // 1) 흐린 도장 먼저
-        if (record.infoScore <= FadedMaxInfoScore || record.recoveryFailCount >= FadedMinRecoveryFails)
+        if (record.InfoScore <= FadedMaxInfoScore || record.recoveryFailCount >= FadedMinRecoveryFails)
             return EStamp.Faded;
 
         // 2) 붉은 도장
-        if (record.explorationCreativeUsed >= RedMinExplorationCreative &&
-            record.infoScore >= RedMinInfoScore &&
+        if (record.ExplorationCreativeUsed >= RedMinExplorationCreative &&
+            record.InfoScore >= RedMinInfoScore &&
             record.correctClueRecovered >= RedMinCorrectClues)
             return EStamp.Red;
 
@@ -56,6 +56,14 @@ public static class StoryRules
         //    (탐색 기반 창역 0회 + 정보점수 5~8점인 경우도 여기로 온다)
         return EStamp.Black;
     }
+
+    /// <summary>
+    /// 이 챕터에 찍힐(찍힌) 도장. 봉인됐으면 그 도장을, 아직이면 지금 기록으로 판정한 도장을 돌려준다.
+    /// 브리핑은 끝나야 봉인되므로, 브리핑 도중에 도장을 보여 주거나 반응 대사를 가를 때 이것을 쓴다.
+    /// 같은 기록으로 판정하므로 브리핑 도중에 본 도장과 끝나고 봉인되는 도장은 항상 같다.
+    /// </summary>
+    public static EStamp StampOf(ChapterRecord record) =>
+        record != null && record.IsSealed ? record.sealedStamp : JudgeStamp(record);
 
     /// <summary>
     /// 봉인된 도장 중 특정 종류의 개수. 진행 중인 챕터(None)는 세지 않는다.

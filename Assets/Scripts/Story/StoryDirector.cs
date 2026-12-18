@@ -293,7 +293,7 @@ public class StoryDirector : Singleton<StoryDirector>
         // 화면을 덮는 사이 다른 흐름(불러오기 등)이 끼어들었으면 무시
         if (step != _currentStep) return;
 
-        // 심문 상태는 심문 한 번 동안만 산다. 앞 심문의 점수가 남아 있으면 이번 기록에 또 더해진다.
+        // 심문 상태는 심문 한 번 동안만 산다. 앞 심문의 점수와 포로 상태가 이번 심문으로 이어지면 안 된다.
         if (step.kind == EStoryStepKind.Interrogation && InkStatusManager.Instance != null)
             InkStatusManager.Instance.ResetStatus();
 
@@ -316,7 +316,7 @@ public class StoryDirector : Singleton<StoryDirector>
         GameSaveData save = Save;
 
         // 1) 종류별 기록
-        if (step.kind == EStoryStepKind.Interrogation) FoldInterrogationResult(save);
+        if (step.kind == EStoryStepKind.Interrogation) FoldInterrogationResult(save, step);
         if (step.kind == EStoryStepKind.Briefing) SealChapterStamp(save);
 
         // 이 항목이 열어 주는 기능. 오토세이브(5)보다 앞이어야 해금이 파일에 함께 남는다.
@@ -391,13 +391,14 @@ public class StoryDirector : Singleton<StoryDirector>
     // =================================================================================
 
     /// <summary>
-    /// 심문 한 번이 끝났을 때 InkStatusManager 의 값을 챕터 기록에 접어 넣는다.
-    /// InkStatusManager 는 심문 한 번 동안만 사는 임시 상태이고, 저장 대상은 ChapterRecord 다.
+    /// 심문 한 번이 끝났을 때 InkStatusManager 의 값을 챕터 기록에 옮겨 적는다.
+    /// InkStatusManager 는 심문 한 번 동안만 사는 임시 상태이고 심문 씬과 함께 사라진다. 저장 대상은 ChapterRecord 다.
+    /// 뒤에 오는 브리핑은 이 기록을 읽으므로, 심문 직후에 저장하고 불러와도 같은 결과가 나온다.
     ///
     /// 즉시발각 횟수 / 올바른 단서 수습 성공 / 수습 실패는 아직 Ink 쪽에서 올라오는 통로가 없다.
-    /// Ink EXTERNAL 함수를 추가하면 여기서 함께 접으면 된다.
+    /// Ink EXTERNAL 함수를 추가하면 여기서 함께 적으면 된다.
     /// </summary>
-    private void FoldInterrogationResult(GameSaveData save)
+    private void FoldInterrogationResult(GameSaveData save, StoryStep step)
     {
         InkStatusManager status = InkStatusManager.Instance;
         if (status == null)
@@ -407,10 +408,15 @@ public class StoryDirector : Singleton<StoryDirector>
         }
 
         ChapterRecord record = save.CurrentChapterRecord;
-        record.infoScore += status.IntelPoint;
-        record.explorationCreativeUsed += status.CreativeFlagCount;
+        record.RecordInterrogation(new InterrogationRecord
+        {
+            stepId = step.id,
+            finalState = status.CurrentObjectiveState,
+            infoScore = status.IntelPoint,
+            explorationCreativeUsed = status.CreativeFlagCount,
+        });
 
-        Debug.Log($"[StoryDirector] 심문 결과 기록: 정보점수 {record.infoScore}, 탐색 기반 창역 {record.explorationCreativeUsed}회");
+        Debug.Log($"[StoryDirector] 심문 결과 기록: {step.id} 포로 상태 {status.CurrentObjectiveState}, 정보점수 {status.IntelPoint} (챕터 합계 {record.InfoScore}), 탐색 기반 창역 {record.ExplorationCreativeUsed}회");
     }
 
     /// <summary>

@@ -203,19 +203,37 @@ public class Ledger
 // -------------------------------------------------------------------------------------
 //  [4] ChapterRecord — 챕터별 성적. 도장 판정의 원재료. 브리핑 후 봉인.
 // -------------------------------------------------------------------------------------
+
+/// <summary>
+/// 심문 한 번의 결과. 심문이 끝나는 순간 InkStatusManager 가 들고 있던 값을 그대로 옮겨 적는다.
+/// InkStatusManager 는 심문 씬과 함께 사라지므로, 심문 뒤의 브리핑(과 불러오기)은 이 기록을 읽는다.
+/// </summary>
+[Serializable]
+public class InterrogationRecord
+{
+    [Tooltip("이 심문을 재생한 StoryStep 의 ID")]
+    public string stepId;
+
+    [Tooltip("심문이 끝났을 때 포로의 상태")]
+    public InkStatusManager.ObjectiveState finalState = InkStatusManager.ObjectiveState.GREEN;
+
+    [Tooltip("이 심문에서 얻은 정보 점수. 통역 지점마다 0~2점")]
+    public int infoScore;
+
+    [Tooltip("이 심문에서 탐색 기반 창역을 사용한 횟수")]
+    public int explorationCreativeUsed;
+}
+
 [Serializable]
 public class ChapterRecord
 {
     public string chapterId;
 
-    [Tooltip("정보 획득 점수 합계. 통역 지점 6개 × 최대 2점 = 최대 12점")]
-    public int infoScore;
+    [Tooltip("이 챕터에서 끝낸 심문들. 끝낸 순서대로 쌓인다. 정보 점수와 창역 횟수의 합계는 여기서 계산한다")]
+    public List<InterrogationRecord> interrogations = new List<InterrogationRecord>();
 
     [Tooltip("일반 창역 즉시발각 누적 횟수. 챕터1 이후 2회면 즉시 배드엔딩")]
     public int generalDetectionCount;
-
-    [Tooltip("탐색 기반 창역을 사용한 횟수 (챕터당 지점 3개)")]
-    public int explorationCreativeUsed;
 
     [Tooltip("탐색 기반 창역에서 올바른 단서를 고르고 수습까지 성공한 횟수. 붉은 도장 조건은 2 이상")]
     public int correctClueRecovered;
@@ -227,6 +245,42 @@ public class ChapterRecord
     public EStamp sealedStamp = EStamp.None;
 
     public bool IsSealed => sealedStamp != EStamp.None;
+
+    /// <summary>정보 획득 점수 합계. 통역 지점 6개 × 최대 2점 = 최대 12점.</summary>
+    public int InfoScore
+    {
+        get
+        {
+            int total = 0;
+            foreach (InterrogationRecord interrogation in interrogations) total += interrogation.infoScore;
+            return total;
+        }
+    }
+
+    /// <summary>탐색 기반 창역을 사용한 횟수 합계 (챕터당 지점 3개).</summary>
+    public int ExplorationCreativeUsed
+    {
+        get
+        {
+            int total = 0;
+            foreach (InterrogationRecord interrogation in interrogations) total += interrogation.explorationCreativeUsed;
+            return total;
+        }
+    }
+
+    /// <summary>가장 최근에 끝낸 심문. 아직 없으면 null. 브리핑이 포로의 마지막 상태를 읽을 때 쓴다.</summary>
+    public InterrogationRecord LastInterrogation =>
+        interrogations.Count > 0 ? interrogations[interrogations.Count - 1] : null;
+
+    /// <summary>
+    /// 심문 결과를 적는다. 같은 항목의 기록이 이미 있으면 지우고 맨 뒤에 다시 적는다.
+    /// 그래서 같은 심문이 두 번 기록되어도 합계가 두 배가 되지 않는다.
+    /// </summary>
+    public void RecordInterrogation(InterrogationRecord result)
+    {
+        interrogations.RemoveAll(interrogation => interrogation.stepId == result.stepId);
+        interrogations.Add(result);
+    }
 }
 
 // -------------------------------------------------------------------------------------
@@ -365,6 +419,9 @@ public class GameSaveData
         ledger.sparedCharacters ??= new List<string>();
         ledger.unlocks ??= new List<string>();
         ledger.oneTimePopupsShown ??= new List<string>();
+
+        foreach (ChapterRecord record in chapters)
+            record.interrogations ??= new List<InterrogationRecord>();
 
         world.completedEventIds ??= new List<string>();
         world.interactionCounts ??= new List<CounterEntry>();

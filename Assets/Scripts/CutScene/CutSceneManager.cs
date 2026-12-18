@@ -20,6 +20,7 @@ public class CutSceneManager : MonoBehaviour
 {
     private string _fadePrefabAddress = "Assets/Prefabs/Fade Canvas.prefab";
     private const string ImagePrefabAddress = "Assets/Prefabs/Image Canvas.prefab";
+    private const string ProfilePrefabAddress = "Assets/Prefabs/Profile Canvas.prefab";
     private const string ImageTableAddress = "Assets/ScriptableObjects/CutScene/CutSceneImageTable.asset";
 
     private readonly struct CutSceneEntry
@@ -160,13 +161,13 @@ public class CutSceneManager : MonoBehaviour
     /// </summary>
     public void ShowImage(string id, Action onReady = null)
     {
-        Enqueue(ShowImageRoutine(id, onReady));
+        Enqueue(ShowImageRoutine(ImagePrefabAddress, id, onReady));
     }
 
     /// <summary>떠 있는 그림을 걷는다. 페이드가 화면을 덮고 있으면 그 뒤에서 바로 걷는다.</summary>
     public void HideImage(Action onReady = null)
     {
-        Enqueue(HideImageRoutine(onReady));
+        Enqueue(HideImageRoutine(ImagePrefabAddress, onReady));
     }
 
     // =================================================================================
@@ -222,12 +223,15 @@ public class CutSceneManager : MonoBehaviour
 
     private IEnumerator DismissAllRoutine(Action onReady)
     {
+        bool isCovered = IsCoveredByFade;
+
         int remaining = 0;
-        foreach (ACutScene cutScene in new List<ACutScene>(_cache.Values))
+        foreach (KeyValuePair<string, ACutScene> pair in new List<KeyValuePair<string, ACutScene>>(_cache))
         {
+            ACutScene cutScene = pair.Value;
             if (cutScene == null || !cutScene.IsShowing) continue;
             remaining++;
-            cutScene.Dismiss(false, _ => remaining--);
+            cutScene.Dismiss(isCovered && IsUnderFade(pair.Key), _ => remaining--);
         }
 
         while (remaining > 0) yield return null;
@@ -295,14 +299,18 @@ public class CutSceneManager : MonoBehaviour
         CutSceneManager manager = Existing;
 
         var showing = new List<ACutScene>();
+        var hidden = new HashSet<ACutScene>(); // 페이드 밑에 있어 바로 걷을 것
         if (manager != null)
         {
             // 걷는 동안 앞서 요청된 컷씬이 다시 올라오지 않게 한다.
             manager.CancelRequests();
 
-            foreach (ACutScene cutScene in manager._cache.Values)
+            bool isCovered = manager.IsCoveredByFade;
+            foreach (KeyValuePair<string, ACutScene> pair in manager._cache)
             {
-                if (cutScene != null && cutScene.IsShowing) showing.Add(cutScene);
+                if (pair.Value == null || !pair.Value.IsShowing) continue;
+                showing.Add(pair.Value);
+                if (isCovered && manager.IsUnderFade(pair.Key)) hidden.Add(pair.Value);
             }
         }
 
@@ -315,7 +323,7 @@ public class CutSceneManager : MonoBehaviour
         int remaining = showing.Count;
         foreach (ACutScene cutScene in showing)
         {
-            cutScene.Dismiss(immediate, _ =>
+            cutScene.Dismiss(immediate || hidden.Contains(cutScene), _ =>
             {
                 remaining--;
                 if (remaining == 0) onComplete?.Invoke();
@@ -360,9 +368,16 @@ public class CutSceneManager : MonoBehaviour
     private bool IsCoveredByFade =>
         _cache.TryGetValue(_fadePrefabAddress, out ACutScene fade) && fade != null && fade.IsShowing;
 
+    /// <summary>
+    /// 페이드보다 아래에 깔리는 컷씬인가. 페이드가 덮고 있는 동안 이런 컷씬은 보이지 않으므로, 한꺼번에 걷을 때 바로 걷는다.
+    /// 같이 서서히 걷으면 옅어지는 페이드 사이로 비쳐 보인다. (예: 브리핑이 암전으로 끝난 뒤의 프로파일)
+    /// </summary>
+    private bool IsUnderFade(string prefabAddress) => prefabAddress != _fadePrefabAddress;
+
     private int ImageMode => IsCoveredByFade ? ImageCutScene.ModeImmediate : ImageCutScene.ModeFade;
 
-    private IEnumerator ShowImageRoutine(string id, Action onReady)
+    // prefabAddress 는 그림을 띄울 컷씬 프리팹이다. 이미지 컷씬과 프로파일이 이 과정을 함께 쓴다.
+    private IEnumerator ShowImageRoutine(string prefabAddress, string id, Action onReady)
     {
         if (_imageTable == null)
         {
@@ -383,7 +398,7 @@ public class CutSceneManager : MonoBehaviour
         }
 
         ACutScene cutScene = null;
-        yield return StartCoroutine(GetCutSceneRoutine(ImagePrefabAddress, result => cutScene = result));
+        yield return StartCoroutine(GetCutSceneRoutine(prefabAddress, result => cutScene = result));
 
         if (cutScene is not ImageCutScene imageCutScene) { onReady?.Invoke(); yield break; }
 
@@ -407,9 +422,9 @@ public class CutSceneManager : MonoBehaviour
         onReady?.Invoke();
     }
 
-    private IEnumerator HideImageRoutine(Action onReady)
+    private IEnumerator HideImageRoutine(string prefabAddress, Action onReady)
     {
-        if (!_cache.TryGetValue(ImagePrefabAddress, out ACutScene cutScene) || cutScene == null || !cutScene.IsShowing)
+        if (!_cache.TryGetValue(prefabAddress, out ACutScene cutScene) || cutScene == null || !cutScene.IsShowing)
         {
             Debug.LogWarning("HideImage: 떠 있는 이미지가 없습니다.");
             onReady?.Invoke();
@@ -419,6 +434,48 @@ public class CutSceneManager : MonoBehaviour
         bool isDone = false;
         cutScene.Hide(ImageMode, _ => isDone = true);
         while (!isDone && cutScene != null) yield return null;
+
+        onReady?.Invoke();
+    }
+
+    // =================================================================================
+    //  프로파일 (브리핑)
+    //
+    //  그림을 띄우고 걷는 것은 이미지 컷씬과 같다. 프리팹만 다르고(도장이 있는 Profile Canvas), 그림도 같은 표에서 찾는다.
+    // =================================================================================
+
+    /// <summary>
+    /// CutSceneImageTable 에 등록된 프로파일 그림으로 화면을 덮는다. 규칙은 ShowImage 와 같다.
+    /// </summary>
+    public void ShowProfile(string id, Action onReady = null)
+    {
+        Enqueue(ShowImageRoutine(ProfilePrefabAddress, id, onReady));
+    }
+
+    /// <summary>떠 있는 프로파일에 도장을 찍는다. 다 찍히면 onReady 를 부른다.</summary>
+    public void StampProfile(EStamp stamp, Action onReady = null)
+    {
+        Enqueue(StampProfileRoutine(stamp, onReady));
+    }
+
+    /// <summary>떠 있는 프로파일을 걷는다. 페이드가 화면을 덮고 있으면 그 뒤에서 바로 걷는다.</summary>
+    public void HideProfile(Action onReady = null)
+    {
+        Enqueue(HideImageRoutine(ProfilePrefabAddress, onReady));
+    }
+
+    private IEnumerator StampProfileRoutine(EStamp stamp, Action onReady)
+    {
+        if (!_cache.TryGetValue(ProfilePrefabAddress, out ACutScene cutScene) || cutScene is not ProfileCutScene profile || !profile.IsShowing)
+        {
+            Debug.LogWarning("StampProfile: 떠 있는 프로파일이 없습니다. ShowProfile 을 먼저 부르세요.");
+            onReady?.Invoke();
+            yield break;
+        }
+
+        bool isDone = false;
+        profile.Stamp(stamp, () => isDone = true);
+        while (!isDone && profile != null) yield return null;
 
         onReady?.Invoke();
     }

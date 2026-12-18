@@ -20,7 +20,7 @@ using UnityEngine;
 ///   SoundTable    : 에셋 누락 / 여러 개, ID 비어 있음 / 중복, 클립이 연결되지 않은 ID
 ///   Ink           : PlayBGM / PlaySFX / PlayLoop / StopLoop 에 적은 ID 가 SoundTable 에 없음
 ///   CutSceneImageTable : 에셋 누락 / 여러 개, ID 비어 있음 / 중복, 그림이 연결되지 않은 ID
-///   Ink           : ShowImage 에 적은 ID 가 CutSceneImageTable 에 없음
+///   Ink           : ShowImage / ShowProfile 에 적은 ID 가 CutSceneImageTable 에 없음
 ///   DialogueData  : 출연진에 프리팹이 없음, 캐릭터 ID 가 비어 있음 / 중복
 ///   Ink           : ShowCharacter / HideCharacter 에 적은 ID 가 그 대화의 출연진에 없음
 ///   DialogueData  : bgmId 가 SoundTable 에 없음 (비어 있으면 앞 대화의 BGM 을 이어 가는 것이므로 정상)
@@ -31,7 +31,7 @@ public static class StoryValidator
 
     // ~PlaySFX("BOOTS_STEP") 같은 줄에서 ID 를 꺼낸다. 변수로 넘긴 ID 는 실행해 봐야 알 수 있으므로 검사하지 않는다.
     private static readonly Regex SoundCall = new(@"\b(PlayBGM|PlaySFX|PlayLoop|StopLoop)\s*\(\s*""([^""]*)""\s*\)");
-    private static readonly Regex ImageCall = new(@"\b(ShowImage)\s*\(\s*""([^""]*)""\s*\)");
+    private static readonly Regex ImageCall = new(@"\b(ShowImage|ShowProfile)\s*\(\s*""([^""]*)""\s*\)");
 
     private static readonly Regex CharacterCall = new(@"\b(ShowCharacter|HideCharacter)\s*\(\s*""([^""]*)""\s*\)");
 
