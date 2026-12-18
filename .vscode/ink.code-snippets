@@ -20,6 +20,16 @@
     "prefix": "~Wait",
     "body": "~Wait(${1:1})"
   },
+  "ShowCharacter": {
+    "scope": "ink",
+    "prefix": "~ShowCharacter",
+    "body": "~ShowCharacter(\"${1|INVESTIGATOR,YERKO|}\")"
+  },
+  "HideCharacter": {
+    "scope": "ink",
+    "prefix": "~HideCharacter",
+    "body": "~HideCharacter(\"${1|INVESTIGATOR,YERKO|}\")"
+  },
   "PlayBGM": {
     "scope": "ink",
     "prefix": "~PlayBGM",

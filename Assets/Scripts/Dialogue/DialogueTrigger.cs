@@ -9,7 +9,6 @@ using UnityEngine;
 /// </summary>
 public class DialogueTrigger : MonoBehaviour
 {
-    // 트리거에 연결된 DialogueData -> 추후에 데이터를 읽고 씬에 적용하는 로직을 구현해야 함
     [SerializeField] private DialogueData _dialogueData;
 
     private bool _drivenByDirector = false;

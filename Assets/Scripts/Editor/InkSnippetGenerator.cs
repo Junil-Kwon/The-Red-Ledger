@@ -13,20 +13,22 @@ using UnityEngine;
 /// 함수 목록은 Generate() 의 snippets 다. 필요 없는 함수는 그 줄을 지우거나 주석 처리하고 메뉴를 한 번 실행한다.
 /// DialogueManager.BindExternalFunctions 에 함수를 추가하면 여기에도 한 줄 추가한다.
 ///
-/// CutSceneImageTable 이나 SoundTable 을 저장하면 저절로 실행되므로, ID 가 늘어도 손댈 것이 없다.
+/// CutSceneImageTable, SoundTable, 캐릭터 프리팹을 저장하면 저절로 실행되므로, ID 가 늘어도 손댈 것이 없다.
 /// 파일이 지워졌을 때는 메뉴 "Red Ledger / Generate Ink Snippets" 로 다시 만든다.
 /// 결과 파일(.vscode/ink.code-snippets)은 매번 통째로 새로 쓰므로 직접 고치지 않는다.
 /// </summary>
 public class InkSnippetGenerator : AssetPostprocessor
 {
     private const string OutputPath = ".vscode/ink.code-snippets"; // 프로젝트 폴더 기준
+    private const string CharacterFolder = "Assets/Prefabs/Characters";
 
     private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
     {
         foreach (string path in imported)
         {
             System.Type type = AssetDatabase.GetMainAssetTypeAtPath(path);
-            if (type != typeof(CutSceneImageTable) && type != typeof(SoundTable)) continue;
+            bool isCharacter = type == typeof(GameObject) && AssetDatabase.LoadAssetAtPath<StageCharacter>(path) != null;
+            if (type != typeof(CutSceneImageTable) && type != typeof(SoundTable) && !isCharacter) continue;
 
             Generate();
             return;
@@ -38,6 +40,9 @@ public class InkSnippetGenerator : AssetPostprocessor
     {
         List<string> images = Load<CutSceneImageTable>().SelectMany(table => table.entries).Select(entry => entry.id).ToList();
         List<string> sounds = Load<SoundTable>().SelectMany(table => table.entries).Select(entry => entry.id).ToList();
+        List<string> characters = AssetDatabase.FindAssets("t:Prefab", new[] { CharacterFolder })
+            .Select(guid => AssetDatabase.LoadAssetAtPath<StageCharacter>(AssetDatabase.GUIDToAssetPath(guid)))
+            .Where(character => character != null).Select(character => character.Id).ToList();
 
         var snippets = new List<string>
         {
@@ -46,6 +51,10 @@ public class InkSnippetGenerator : AssetPostprocessor
             Snippet("HideImage"),
             Snippet("PlayCutScene", TextChoice(System.Enum.GetNames(typeof(CutSceneType)))),
             Snippet("Wait", "${1:1}"),
+
+            // 심문 캐릭터
+            Snippet("ShowCharacter", TextChoice(characters)),
+            Snippet("HideCharacter", TextChoice(characters)),
 
             // 사운드
             Snippet("PlayBGM", TextChoice(sounds)),
@@ -71,7 +80,7 @@ public class InkSnippetGenerator : AssetPostprocessor
 
         Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
         File.WriteAllText(OutputPath, content);
-        Debug.Log($"[InkSnippetGenerator] {OutputPath} 갱신. 이미지 {images.Count}개, 사운드 {sounds.Count}개.");
+        Debug.Log($"[InkSnippetGenerator] {OutputPath} 갱신. 이미지 {images.Count}개, 사운드 {sounds.Count}개, 캐릭터 {characters.Count}개.");
     }
 
     /// <summary>

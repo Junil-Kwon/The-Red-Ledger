@@ -187,50 +187,24 @@ public class DialogueManager : Singleton<DialogueManager>
             return;
         }
 
-        InitializeSceneElements(_dialogueData);
+        PrepareScene(_dialogueData);
     }
 
-    private void InitializeSceneElements(DialogueData dialogueData)
+    /// <summary>
+    /// 대화에 맞춰 배경, 캐릭터, BGM 을 준비한다. 화면이 덮여 있는 동안 불려야 한다. (DialogueStage 참고)
+    /// </summary>
+    private void PrepareScene(DialogueData dialogueData)
     {
-        if (dialogueData.backgroundImage != null)
+        if (DialogueStage.Current != null)
         {
-            var backgroundImage = GameObject.FindWithTag("BackgroundImg").GetComponent<SpriteRenderer>();
-            if (backgroundImage != null)
-            {
-                backgroundImage.sprite = dialogueData.backgroundImage;
-            }
-            else
-            {
-                Debug.LogError("Background GameObject not found!");
-            }
+            DialogueStage.Current.Apply(dialogueData);
         }
-        else Debug.Log("DialogueData에 배경 이미지가 할당되지 않았습니다.");
-
-        // 캐릭터 이미지 및 위치 설정
-        for (int i = 0; i < dialogueData.characterInfos.Count; i++)
+        else if (dialogueData.backgroundImage != null || dialogueData.characters.Count > 0)
         {
-            var characterPair = dialogueData.characterInfos[i];
-            var characterGO = GameObject.Find($"Character{i + 1}"); // 추후에는 캐릭터 오브젝트를 생성할 수 있도록 수정
-            if (characterGO != null)
-            {
-                var characterSpriteRenderer = characterGO.GetComponent<SpriteRenderer>();
-                if (characterSpriteRenderer != null)
-                {
-                    characterSpriteRenderer.sprite = characterPair.Key;
-                    characterGO.transform.position = characterPair.Value;
-                }
-                else
-                {
-                    Debug.LogError($"Character{i + 1} GameObject에 SpriteRenderer가 없습니다.");
-                }
-            }
-            else
-            {
-                Debug.LogError($"Character{i + 1} GameObject를 찾을 수 없습니다.");
-            }
+            Debug.LogWarning($"{dialogueData.name} 에 배경이나 캐릭터가 있지만 이 씬에는 DialogueStage 가 없어 표시하지 않습니다.", dialogueData);
         }
 
-        // BGM 재생. 비어 있으면 앞 대화의 BGM 을 그대로 이어 간다.
+        // 비어 있으면 앞 대화의 BGM 을 그대로 이어 간다.
         if (!string.IsNullOrEmpty(dialogueData.bgmId))
         {
             SoundManager.Instance.PlayBGM(dialogueData.bgmId);
@@ -349,6 +323,18 @@ public class DialogueManager : Singleton<DialogueManager>
             RunCue(() => CutSceneManager.Instance.HideImage(EndEvent));
         });
 
+        // 심문 도중 캐릭터가 등장하고 퇴장한다. ID 는 캐릭터 프리팹에 적힌 것을 쓰며, DialogueData 의 출연진에 있어야 한다.
+        //   예) ~ShowCharacter("YERKO")
+        _story.BindExternalFunction("ShowCharacter", (string id) => {
+            Debug.Log($"ShowCharacter called with: {id}");
+            ChangeCharacter(id, true);
+        });
+
+        _story.BindExternalFunction("HideCharacter", (string id) => {
+            Debug.Log($"HideCharacter called with: {id}");
+            ChangeCharacter(id, false);
+        });
+
         _story.BindExternalFunction("UpdateStatusRecoveryCount", (bool value) => {
             Debug.Log($"UpdateStatusRecoveryCount called with: {value}");
             InkStatusManager.Instance?.UpdateStatusRecoveryCount(value);
@@ -381,6 +367,19 @@ public class DialogueManager : Singleton<DialogueManager>
         });
     }
     
+    /// <summary>캐릭터를 등장시키거나 퇴장시킨다. 끝날 때까지 다음 대사를 잠근다.</summary>
+    private void ChangeCharacter(string id, bool onStage)
+    {
+        if (DialogueStage.Current == null)
+        {
+            Debug.LogError($"이 씬에는 DialogueStage 가 없어 캐릭터 {id} 을(를) 바꿀 수 없습니다.");
+            return;
+        }
+
+        BeginEvent();
+        RunCue(() => CutSceneManager.Instance.RunInOrder(DialogueStage.Current.ChangeCharacter(id, onStage), EndEvent));
+    }
+
     /// <summary>
     /// Ink 가 부른 연출 하나를 실행한다. 앞에 ~Wait 가 있었으면 그 시간만큼 늦춘다.
     ///
@@ -492,7 +491,7 @@ public class DialogueManager : Singleton<DialogueManager>
         if (!CutSceneManager.HasShowingCutScene) return;
 
         BeginEvent();
-        CutSceneManager.DismissAll(immediate: false, onComplete: EndEvent);
+        CutSceneManager.Instance.DismissAllInOrder(EndEvent); // 첫 줄에서 부른 캐릭터 등장이 있으면 그것부터 끝낸다
     }
 
     void SkipLine()

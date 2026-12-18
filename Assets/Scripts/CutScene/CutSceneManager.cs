@@ -195,6 +195,45 @@ public class CutSceneManager : MonoBehaviour
         _isRunningRequests = false;
     }
 
+    /// <summary>
+    /// 컷씬이 아닌 화면 변화(캐릭터 등장 등)를 컷씬과 같은 줄에 세운다. 앞의 컷씬이 끝난 뒤에 실행되고, 끝나면 onReady 를 부른다.
+    ///   예) ~PlayCutScene("FadeInSTD") ~HideCharacter("YERKO") ~PlayCutScene("FadeOutSTD")
+    ///       줄을 서지 않으면 화면이 다 어두워지기 전에 캐릭터가 사라지는 모습이 보인다.
+    /// </summary>
+    public void RunInOrder(IEnumerator routine, Action onReady = null)
+    {
+        Enqueue(RunInOrderRoutine(routine, onReady));
+    }
+
+    private IEnumerator RunInOrderRoutine(IEnumerator routine, Action onReady)
+    {
+        yield return StartCoroutine(routine);
+        onReady?.Invoke();
+    }
+
+    /// <summary>
+    /// 앞서 요청된 것이 모두 끝난 뒤, 화면에 올라와 있는 컷씬을 전부 서서히 걷는다.
+    /// DismissAll 은 기다리는 요청을 버리므로, 새 대화가 첫 줄에서 캐릭터를 등장시키는 경우에는 쓸 수 없다.
+    /// </summary>
+    public void DismissAllInOrder(Action onReady = null)
+    {
+        Enqueue(DismissAllRoutine(onReady));
+    }
+
+    private IEnumerator DismissAllRoutine(Action onReady)
+    {
+        int remaining = 0;
+        foreach (ACutScene cutScene in new List<ACutScene>(_cache.Values))
+        {
+            if (cutScene == null || !cutScene.IsShowing) continue;
+            remaining++;
+            cutScene.Dismiss(false, _ => remaining--);
+        }
+
+        while (remaining > 0) yield return null;
+        onReady?.Invoke();
+    }
+
     /// <summary>실행 중이거나 기다리는 요청을 전부 버린다.</summary>
     private void CancelRequests()
     {

@@ -14,5 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueData
   inkJSON: {fileID: 4900000, guid: 113f6adcc6d99df4ea81103d7c653d52, type: 3}
   backgroundImage: {fileID: 5088316998373936774, guid: b30c0751e35f8504caad3111faae4873, type: 3}
-  characterInfos: []
+  characters:
+  - prefab: {fileID: 5991070574768581552, guid: d1a7fc1f60655cd4894b132e881a2796, type: 3}
+    position: {x: -4.5, y: -0.8}
+    entersLater: 0
+  - prefab: {fileID: 2131448453462516189, guid: 98a499302726de34297b4ed7b34728b4, type: 3}
+    position: {x: 4.5, y: -0.8}
+    entersLater: 0
   bgmId: 

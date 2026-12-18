@@ -50,6 +50,15 @@ public class InkStatusManager : MonoBehaviour
     }
     */
 
+    /// <summary>새 심문을 위해 처음 상태로 되돌린다. 앞 심문의 점수와 상태가 이어지지 않게 한다.</summary>
+    public void ResetStatus()
+    {
+        _currentObjectiveState = ObjectiveState.GREEN;
+        _statusRecoveryCount = 0;
+        _intelPoint = 0;
+        _creativeFlagCount = 0;
+    }
+
     public void UpdateStatusRecoveryCount(bool isGoodChoice) // 연속 선택제
     {
         // RED 상태에서는 아무것도 하지 않음 (조기 리턴)

@@ -218,6 +218,24 @@ public class StoryDirector : Singleton<StoryDirector>
             return;
         }
 
+        // 같은 씬에서 이어지며 무대가 달라지면, 바뀌는 모습이 보이지 않게 화면을 덮고 나서 시작한다.
+        DialogueStage stage = DialogueStage.Current;
+        if (stage != null && stage.NeedsCover(step.dialogue)) stage.Cover(() => StartDialogue(step));
+        else StartDialogue(step);
+    }
+
+    /// <summary>
+    /// 항목의 대화를 시작한다. 무대와 BGM 은 SetDialogue 가, 첫 대사는 그다음 PlayDialogue 가 맡는다.
+    /// </summary>
+    private void StartDialogue(StoryStep step)
+    {
+        // 화면을 덮는 사이 다른 흐름(불러오기 등)이 끼어들었으면 무시
+        if (step != _currentStep) return;
+
+        // 심문 상태는 심문 한 번 동안만 산다. 앞 심문의 점수가 남아 있으면 이번 기록에 또 더해진다.
+        if (step.kind == EStoryStepKind.Interrogation && InkStatusManager.Instance != null)
+            InkStatusManager.Instance.ResetStatus();
+
         DialogueManager dm = DialogueManager.Instance;
         dm.OnDialogueEnd = CompleteCurrentStep;   // 대화가 끝나면 이 항목도 끝난다
         dm.SetDialogue(step.dialogue);
