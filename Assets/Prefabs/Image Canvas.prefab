@@ -298,6 +298,9 @@ GameObject:
   - component: {fileID: 2347269703303842041}
   - component: {fileID: 7579104378881981809}
   - component: {fileID: 7178221602646300558}
+  - component: {fileID: 2303851464211128761}
+  - component: {fileID: 2165952167342148423}
+  - component: {fileID: 7363215368672992392}
   m_Layer: 5
   m_Name: TextPanel
   m_TagString: NoneFunctionalUI
@@ -363,6 +366,42 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2303851464211128761
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678695518548201618}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b1a34c9dcfc3234fb72fbd5cc516f07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TextBoxBackground
+--- !u!225 &2165952167342148423
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678695518548201618}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &7363215368672992392
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678695518548201618}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1a04a98f8d043408514d550d5629f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIHideTarget
 --- !u!1 &6987244580578697007
 GameObject:
   m_ObjectHideFlags: 0

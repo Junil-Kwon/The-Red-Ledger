@@ -15,8 +15,18 @@ MonoBehaviour:
   m_GroupName: Default Local Group
   m_GUID: 264badc5106261748ab9b8c1d9c4ff3a
   m_SerializeEntries:
+  - m_GUID: 1c81eaef0a85891459495b5b57c18bc5
+    m_Address: Assets/Prefabs/SettingsPopup.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 1f50ea587542e85429963c1d049f0add
     m_Address: Assets/ScriptableObjects/CutScene/CutSceneImageTable.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 52c0b9f61906e9c48b17b114ce9742e6
+    m_Address: Assets/Prefabs/PausePopup.prefab
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

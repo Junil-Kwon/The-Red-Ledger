@@ -16,7 +16,7 @@
                     "initialStateCheck": true
                 },
                 {
-                    "name": "Pause",
+                    "name": "Back",
                     "type": "Button",
                     "id": "f4ade2b2-d15e-41b3-b541-404f4c30e3c6",
                     "expectedControlType": "",
@@ -44,7 +44,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";PC",
-                    "action": "Pause",
+                    "action": "Back",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

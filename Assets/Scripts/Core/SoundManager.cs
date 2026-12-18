@@ -106,6 +106,15 @@ public class SoundManager : Singleton<SoundManager>
         _bgm = StartVoice(entry.clip, entry.volume, true, _bgmFadeDuration);
     }
 
+    /// <summary>BGM 을 서서히 멈춘다. 재생 중이 아니면 아무 일도 하지 않는다. (게임을 떠나 메인메뉴로 돌아갈 때)</summary>
+    public void StopBGM()
+    {
+        if (_bgm == null) return;
+
+        FadeOut(_bgm, _bgmFadeDuration);
+        _bgm = null;
+    }
+
     // =================================================================================
     //  루프
     // =================================================================================

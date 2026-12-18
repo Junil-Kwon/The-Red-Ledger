@@ -102,7 +102,7 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
                     ""initialStateCheck"": true
                 },
                 {
-                    ""name"": ""Pause"",
+                    ""name"": ""Back"",
                     ""type"": ""Button"",
                     ""id"": ""f4ade2b2-d15e-41b3-b541-404f4c30e3c6"",
                     ""expectedControlType"": """",
@@ -130,7 +130,7 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": "";PC"",
-                    ""action"": ""Pause"",
+                    ""action"": ""Back"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -453,7 +453,7 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
         // Common
         m_Common = asset.FindActionMap("Common", throwIfNotFound: true);
         m_Common_Point = m_Common.FindAction("Point", throwIfNotFound: true);
-        m_Common_Pause = m_Common.FindAction("Pause", throwIfNotFound: true);
+        m_Common_Back = m_Common.FindAction("Back", throwIfNotFound: true);
         // Dialogue
         m_Dialogue = asset.FindActionMap("Dialogue", throwIfNotFound: true);
         m_Dialogue_Click = m_Dialogue.FindAction("Click", throwIfNotFound: true);
@@ -552,7 +552,7 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
     private readonly InputActionMap m_Common;
     private List<ICommonActions> m_CommonActionsCallbackInterfaces = new List<ICommonActions>();
     private readonly InputAction m_Common_Point;
-    private readonly InputAction m_Common_Pause;
+    private readonly InputAction m_Common_Back;
     /// <summary>
     /// Provides access to input actions defined in input action map "Common".
     /// </summary>
@@ -569,9 +569,9 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @Point => m_Wrapper.m_Common_Point;
         /// <summary>
-        /// Provides access to the underlying input action "Common/Pause".
+        /// Provides access to the underlying input action "Common/Back".
         /// </summary>
-        public InputAction @Pause => m_Wrapper.m_Common_Pause;
+        public InputAction @Back => m_Wrapper.m_Common_Back;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -601,9 +601,9 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
             @Point.started += instance.OnPoint;
             @Point.performed += instance.OnPoint;
             @Point.canceled += instance.OnPoint;
-            @Pause.started += instance.OnPause;
-            @Pause.performed += instance.OnPause;
-            @Pause.canceled += instance.OnPause;
+            @Back.started += instance.OnBack;
+            @Back.performed += instance.OnBack;
+            @Back.canceled += instance.OnBack;
         }
 
         /// <summary>
@@ -618,9 +618,9 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
             @Point.started -= instance.OnPoint;
             @Point.performed -= instance.OnPoint;
             @Point.canceled -= instance.OnPoint;
-            @Pause.started -= instance.OnPause;
-            @Pause.performed -= instance.OnPause;
-            @Pause.canceled -= instance.OnPause;
+            @Back.started -= instance.OnBack;
+            @Back.performed -= instance.OnBack;
+            @Back.canceled -= instance.OnBack;
         }
 
         /// <summary>
@@ -1025,12 +1025,12 @@ public partial class @PlayActions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnPoint(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Pause" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "Back" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnPause(InputAction.CallbackContext context);
+        void OnBack(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Dialogue" which allows adding and removing callbacks.

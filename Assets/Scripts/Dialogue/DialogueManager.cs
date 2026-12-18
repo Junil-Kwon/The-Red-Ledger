@@ -562,7 +562,11 @@ public class DialogueManager : Singleton<DialogueManager>
         for (int i = 0; i <= totalVisibleCharacters; i++)
         {
             target.maxVisibleCharacters = i;
-            yield return new WaitForSeconds(_textSpeed);
+
+            // 설정의 텍스트 출력 속도(배율)를 글자마다 읽는다. 출력 도중에 설정을 바꿔도 바로 반영된다.
+            DataManager data = DataManager.Instance;   // 게임 종료 중에는 null
+            float speedScale = data != null ? data.CurrentSettings.TextSpeedScale : 1f;
+            yield return new WaitForSeconds(_textSpeed / speedScale);
 
             if (!_isTyping)
             {

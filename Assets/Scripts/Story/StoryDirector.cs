@@ -80,6 +80,10 @@ public class StoryDirector : Singleton<StoryDirector>
 
     /// <summary>
     /// 새 게임. 세이브를 새로 만들고 시작 챕터(보통 프롤로그) 첫 항목부터 재생한다.
+    ///
+    /// 이때 오토세이브도 빈 진행으로 덮어쓴다. 오토세이브는 "지금 이어 가는 진행"이고 게임을 켤 때 읽히므로,
+    /// 그대로 두면 새 게임 도중에 껐다 켰을 때 메인메뉴가 예전 진행의 해금 상태를 보여 주게 된다.
+    /// 예전 오토세이브는 되돌릴 수 없으니, 새 게임 버튼을 만들 때는 누르기 전에 확인을 받을 것.
     /// </summary>
     public void StartNewGame()
     {
@@ -91,6 +95,7 @@ public class StoryDirector : Singleton<StoryDirector>
 
         DataManager.Instance.CreateNewGame(_database.startingChapter.chapterId);
         Save.BeginChapter(_database.startingChapter.chapterId);
+        DataManager.Instance.AutoSave();
         EnterChapter(_database.startingChapter);
     }
 
@@ -111,6 +116,62 @@ public class StoryDirector : Singleton<StoryDirector>
         if (chapter == null) return; // GetChapter 가 이미 에러를 남겼다
 
         EnterChapter(chapter);
+    }
+
+    /// <summary>
+    /// 하던 항목을 버리고 메인메뉴로 돌아간다. (일시정지 창의 "메인화면으로")
+    ///
+    /// 저장은 하지 않는다. 진행은 항목이 끝날 때만 오토세이브되므로, 하던 항목은 다음에 처음부터 다시 한다.
+    /// 메모리의 세이브는 오토세이브로 되돌린다. 메인메뉴는 "게임을 막 켰을 때"와 같은 상태를 봐야 하기 때문이다
+    /// (하다 만 항목이 메모리에만 남긴 변화가 메인메뉴의 해금 표시나 이어하기 판단에 섞이지 않게).
+    /// </summary>
+    public void ReturnToMainMenu()
+    {
+        // 하던 항목을 놓는다. 씬 로드나 가림막을 기다리던 RunStep / StartDialogue 는 _currentStep 이 달라진 것을 보고 스스로 그만둔다.
+        _currentStep = null;
+        _chapter = null;
+        _stepIndex = -1;
+
+        // 대화를 멈춘다. 강제 중단이라 OnDialogueEnd(= CompleteCurrentStep) 는 불리지 않는다. 루프 소리도 여기서 멈춘다.
+        DialogueManager.Instance.InterruptDialogue();
+        SoundManager.Instance.StopBGM();
+
+        DataManager.Instance.LoadGameData(StoryIds.Slot.AutoSave);
+
+        // 화면을 덮고 있던 컷씬은 로딩 화면이 가린 뒤(= 메인메뉴 씬이 올라온 직후)에 걷는다. 먼저 걷으면 게임 화면이 잠깐 드러난다.
+        EnsureScene(SceneNames.MainMenu, () => CutSceneManager.DismissAll(immediate: true));
+    }
+
+    /// <summary>
+    /// 이어하기(메인메뉴). 오토세이브를 읽어 재개한다. 오토세이브가 없으면 아무 일도 하지 않는다.
+    /// </summary>
+    public void ContinueFromAutoSave()
+    {
+        if (!DataManager.Instance.LoadGameData(StoryIds.Slot.AutoSave))
+        {
+            Debug.LogWarning("[StoryDirector] 이어 갈 오토세이브가 없습니다.");
+            return;
+        }
+
+        ResumeFromCurrentSave();
+    }
+
+    /// <summary>
+    /// 이어 갈 진행이 오토세이브에 있는가. 메인메뉴의 이어하기 버튼을 켤지 정한다.
+    /// 오토세이브가 없거나, 있어도 새 게임 직후 그대로(시작 챕터에서 아직 아무 항목도 끝내지 않음)면 false.
+    /// 현재 메모리의 세이브가 아니라 파일을 본다. 이어하기가 실제로 읽는 것이 파일이기 때문이다.
+    /// </summary>
+    public bool CanContinueFromAutoSave()
+    {
+        GameSaveData autoSave = DataManager.Instance.PeekGameData(StoryIds.Slot.AutoSave);
+        if (autoSave == null) return false;
+
+        // 챕터가 바뀔 때도 lastCompletedStepId 는 비므로, "시작 챕터에서 비어 있을 때"만 새 게임 직후로 본다.
+        bool isStartingChapter = _database == null || _database.startingChapter == null
+            || autoSave.cursor.chapterId == _database.startingChapter.chapterId;
+        bool nothingCompleted = string.IsNullOrEmpty(autoSave.cursor.lastCompletedStepId);
+
+        return !(isStartingChapter && nothingCompleted);
     }
 
     /// <summary>
@@ -257,6 +318,11 @@ public class StoryDirector : Singleton<StoryDirector>
         // 1) 종류별 기록
         if (step.kind == EStoryStepKind.Interrogation) FoldInterrogationResult(save);
         if (step.kind == EStoryStepKind.Briefing) SealChapterStamp(save);
+
+        // 이 항목이 열어 주는 기능. 오토세이브(5)보다 앞이어야 해금이 파일에 함께 남는다.
+        if (step.unlocksOnComplete != null)
+            foreach (string unlockId in step.unlocksOnComplete)
+                DataManager.Instance.Unlock(unlockId);
 
         // 2) 커서: 이 항목을 끝낸 것으로
         save.cursor.lastCompletedStepId = step.id;

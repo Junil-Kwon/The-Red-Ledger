@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 //  입력 액션(PlayActions)의 유일한 주인. 어떤 액션 맵을 켤지도 여기서만 정한다.
 //
 //  액션 맵은 동시에 여러 개가 켜진다.
-//    Common      : 마우스 위치, 일시정지(Esc).   로딩 중만 빼고 항상
+//    Common      : 마우스 위치, 뒤로(Esc).       로딩 중만 빼고 항상
 //    Dialogue    : 클릭, 대사 넘기기, 선택지.    탐색/심문 공용. 일시정지 중에는 끔
 //    Exploration : 커서 이동, 말 걸기(E).        탐색 씬에서 잠금이 없을 때만 (ExplorationField 가 알려 준다)
 //    MenuUI      : 메뉴 전용 키.                 일시정지 중에만
@@ -78,9 +78,10 @@ public class InputManager
     }
 
     /// <summary>
-    /// 일시정지를 켜고 끈다. 입력 맵만 바꾸며, 화면 표시와 Time.timeScale 은 일시정지 UI 가 맡는다.
-    /// 아직 일시정지 UI 가 없어 Common/Pause(Esc) 를 구독하는 곳도 없다.
-    /// UI 를 만들면 Esc 와 화면의 일시정지 버튼이 모두 UI 쪽의 같은 함수를 부르고, 그 함수가 이것을 부르게 한다.
+    /// 일시정지를 켜고 끈다. 입력 맵만 바꾸며, 화면 표시는 일시정지 UI 가 맡는다.
+    /// 일시정지 창(PausePopup)과 설정 창(SettingsPopup)이 떠 있는 동안 켜 둔다.
+    /// UI 를 숨긴 동안(UIHideTarget)에도 켜 둔다.
+    /// Esc(Common/Back) 가 무엇을 하는지는 PausePopup.OnBackKey 가 정한다.
     /// </summary>
     public static void SetPaused(bool isPaused)
     {

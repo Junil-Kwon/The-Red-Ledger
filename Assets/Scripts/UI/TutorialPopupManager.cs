@@ -226,7 +226,11 @@ public class TutorialPopupManager : MonoBehaviour
         for (int i = 0; i <= totalVisibleCharacters; i++)
         {
             _popupText.maxVisibleCharacters = i; // 한 글자씩 보이게 처리
-            yield return new WaitForSeconds(_typingSpeed);
+
+            // 설정의 텍스트 출력 속도(배율)를 대사와 똑같이 따른다.
+            DataManager data = DataManager.Instance;   // 게임 종료 중에는 null
+            float speedScale = data != null ? data.CurrentSettings.TextSpeedScale : 1f;
+            yield return new WaitForSeconds(_typingSpeed / speedScale);
         }
         
         _isTyping = false;

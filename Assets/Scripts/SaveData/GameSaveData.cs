@@ -180,9 +180,12 @@ public class Ledger
 
     public bool IsUnlocked(string unlockId) => unlocks.Contains(unlockId);
 
-    public void Unlock(string unlockId)
+    /// <summary>해금을 추가한다. 이미 있으면 무시. 새로 추가됐으면 true.</summary>
+    public bool Unlock(string unlockId)
     {
-        if (!string.IsNullOrEmpty(unlockId) && !unlocks.Contains(unlockId)) unlocks.Add(unlockId);
+        if (string.IsNullOrEmpty(unlockId) || unlocks.Contains(unlockId)) return false;
+        unlocks.Add(unlockId);
+        return true;
     }
 
     /// <summary>

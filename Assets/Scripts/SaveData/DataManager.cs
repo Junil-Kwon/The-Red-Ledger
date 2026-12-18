@@ -17,22 +17,77 @@ using StoryFlags; // EStoryFlag enum (구버전 호환용 오버로드에서만 
 //  파일 위치: C:\Users\[user]\AppData\LocalLow\[company]\[product]\SaveData\
 //    autosave.json        슬롯 0. 오토세이브. 항상 덮어쓴다. 로그에는 검은 글씨.
 //    save_slot_01.json    슬롯 1~. 수동세이브. 로그에는 보라색 글씨. 자수정 해금 이후에만 가능.
+//
+//  오토세이브 = "이 기기에서 지금 이어 가고 있는 진행"
+//    게임을 켜면 오토세이브를 읽어 현재 세이브로 삼는다. 그래서 메인메뉴에서도 해금 여부를 알 수 있다.
+//    이 약속이 깨지지 않도록 진행을 갈아타는 순간마다 오토세이브를 맞춘다.
+//      - 수동 슬롯을 불러오면  → 그 내용으로 오토세이브를 덮어쓴다 (LoadGameData)
+//      - 새 게임을 시작하면    → 빈 진행으로 오토세이브를 덮어쓴다 (StoryDirector.StartNewGame)
 // =====================================================================================
 
 [Serializable]
 public class GameSettings
 {
+    /// <summary>텍스트 출력 속도 배율의 범위. 1 이 기본 속도이고 클수록 빠르다. 설정 창의 슬라이더도 이 범위를 쓴다.</summary>
+    public const float MinTextSpeedScale = 0.5f;
+    public const float MaxTextSpeedScale = 3.0f;
+
     [SerializeField] private float _masterVolume = 1.0f;
     [SerializeField] private float _bgmVolume = 1.0f;
     [SerializeField] private float _sfxVolume = 1.0f;
 
+    [Tooltip("대화창 배경의 투명도. 0 = 원래 모습, 1 = 배경이 완전히 사라짐 (글자는 그대로 보인다)")]
+    [SerializeField] private float _textBoxTransparency = 0f;
+
+    [Tooltip("텍스트 출력 속도 배율. 1 = 기본")]
+    [SerializeField] private float _textSpeedScale = 1.0f;
+
+    [Tooltip("전체화면 여부. 꺼져 있으면 아래 창 크기로 창 모드")]
+    [SerializeField] private bool _fullScreen = true;
+
+    [Tooltip("창 모드일 때의 창 크기. 전체화면인 동안에도 기억해 둔다")]
+    [SerializeField] private int _windowWidth = 1280;
+    [SerializeField] private int _windowHeight = 720;
+
+    [Tooltip("언어 코드 (ko, en ...). 비어 있으면 고른 적이 없는 것이므로 Localization 의 시작 언어 규칙(시스템 언어)을 따른다")]
+    [SerializeField] private string _localeCode = "";
+
     public float MasterVolume => _masterVolume;
     public float BgmVolume => _bgmVolume;
     public float SfxVolume => _sfxVolume;
+    public float TextBoxTransparency => _textBoxTransparency;
+    public float TextSpeedScale => _textSpeedScale;
+    public bool FullScreen => _fullScreen;
+    public int WindowWidth => _windowWidth;
+    public int WindowHeight => _windowHeight;
+    public string LocaleCode => _localeCode;
 
     public void SetMasterVolume(float volume) => _masterVolume = Mathf.Clamp01(volume);
     public void SetBgmVolume(float volume) => _bgmVolume = Mathf.Clamp01(volume);
     public void SetSfxVolume(float volume) => _sfxVolume = Mathf.Clamp01(volume);
+    public void SetTextBoxTransparency(float transparency) => _textBoxTransparency = Mathf.Clamp01(transparency);
+    public void SetTextSpeedScale(float scale) => _textSpeedScale = Mathf.Clamp(scale, MinTextSpeedScale, MaxTextSpeedScale);
+    public void SetFullScreen(bool fullScreen) => _fullScreen = fullScreen;
+
+    public void SetWindowSize(int width, int height)
+    {
+        _windowWidth = Mathf.Max(640, width);
+        _windowHeight = Mathf.Max(360, height);
+    }
+
+    public void SetLocaleCode(string localeCode) => _localeCode = localeCode ?? "";
+
+    /// <summary>손으로 고친 파일이나 구버전 파일에서 범위를 벗어난 값을 바로잡는다.</summary>
+    public void Sanitize()
+    {
+        SetMasterVolume(_masterVolume);
+        SetBgmVolume(_bgmVolume);
+        SetSfxVolume(_sfxVolume);
+        SetTextBoxTransparency(_textBoxTransparency);
+        SetTextSpeedScale(_textSpeedScale);
+        SetWindowSize(_windowWidth, _windowHeight);
+        SetLocaleCode(_localeCode);
+    }
 }
 
 /// <summary>
@@ -60,6 +115,15 @@ public class DataManager : Singleton<DataManager>
     [Tooltip("수동세이브 슬롯 개수 (1 ~ N). 세이브 로그 UI 가 보여 줄 수 있는 수")]
     [SerializeField] private int manualSlotCount = 3;
 
+    [Tooltip("켜면 게임을 켤 때 오토세이브를 읽어 현재 세이브로 삼는다. 씬을 바로 실행하는 테스트에서 매번 빈 세이브로 시작하고 싶으면 꺼도 된다")]
+    [SerializeField] private bool loadAutoSaveOnBoot = true;
+
+    /// <summary>
+    /// 해금 상태가 달라졌을 수 있다. 해금이 새로 추가됐을 때와 현재 세이브가 통째로 바뀌었을 때(부팅, 불러오기, 새 게임) 불린다.
+    /// 해금에 따라 모습이 달라지는 UI(UnlockGate 등)가 구독한다.
+    /// </summary>
+    public static event Action UnlocksChanged;
+
     private string saveDataFolderPath => Path.Combine(Application.persistentDataPath, "SaveData");
     private string settingsFolderPath => Path.Combine(Application.persistentDataPath, "Settings");
 
@@ -78,36 +142,83 @@ public class DataManager : Singleton<DataManager>
     {
         base.Awake();
 
+        // 다른 씬에 놓인 중복 오브젝트는 곧 파괴된다. 파일을 읽거나 이벤트를 쏘지 않게 여기서 멈춘다.
+        if (Instance != this) return;
+
         if (!Directory.Exists(saveDataFolderPath)) Directory.CreateDirectory(saveDataFolderPath);
         if (!Directory.Exists(settingsFolderPath)) Directory.CreateDirectory(settingsFolderPath);
 
         LoadSettings();
 
-        // NOTE: 정식 흐름에서는 StoryDirector.StartNewGame() / 세이브 로드가 세이브 데이터를 만든다.
-        //       지금은 DialogueTrigger 로 대화를 바로 띄우는 테스트 씬이 있어서,
-        //       Ink 의 TriggerStoryFlag 가 "세이브 없음" 경고를 내지 않도록 임시로 빈 세이브를 만들어 둔다.
-        //       메인메뉴 → 새 게임 / 불러오기 흐름이 붙으면 이 줄은 지워도 된다.
-        if (currentSaveData == null) CreateNewGame("");
+        // 게임을 켜면 오토세이브부터 읽는다. 메인메뉴에서도 "어디까지 해금됐는지"를 알아야 하기 때문이다.
+        // 오토세이브가 없으면(첫 실행) 빈 세이브로 시작한다. DialogueTrigger 로 대화를 바로 띄우는 테스트 씬에서
+        // Ink 의 TriggerStoryFlag 가 "세이브 없음" 경고를 내지 않게 하는 역할도 겸한다.
+        bool loaded = loadAutoSaveOnBoot && LoadGameData(StoryIds.Slot.AutoSave);
+        if (!loaded) CreateNewGame("");
     }
 
     #region [1] 설정 파일 (System Settings)
 
     private string SettingsPath => Path.Combine(settingsFolderPath, "settings.json");
 
+    /// <summary>
+    /// 설정 값이 바뀌었다. 대화창 배경처럼 설정에 따라 모습이 달라지는 쪽이 구독한다.
+    /// (음량과 텍스트 속도는 쓰는 쪽이 매번 CurrentSettings 를 읽으므로 구독하지 않아도 바로 반영된다)
+    /// </summary>
+    public static event Action SettingsChanged;
+
+    // 바뀌었지만 아직 파일에 쓰지 않은 설정이 있는가.
+    private bool _settingsDirty = false;
+
+    /// <summary>
+    /// 설정 값을 바꾼 뒤 부른다. 화면/언어에 바로 적용하고 구독자에게 알린다.
+    /// 파일에는 쓰지 않는다. 슬라이더를 끄는 동안 매 프레임 불리기 때문이다. 저장은 설정 창이 닫힐 때 SaveSettings 가 한다.
+    /// </summary>
+    public void NotifySettingsChanged()
+    {
+        _settingsDirty = true;
+        GameSettingsApplier.Apply(currentSettings);
+        SettingsChanged?.Invoke();
+    }
+
     public void SaveSettings()
     {
         WriteTextAtomic(SettingsPath, JsonUtility.ToJson(currentSettings, true));
+        _settingsDirty = false;
+    }
+
+    protected override void OnApplicationQuit()
+    {
+        // 설정 창을 연 채로 게임을 끄면 닫힐 때의 저장이 일어나지 않는다. 여기서 마저 쓴다.
+        if (Instance == this && _settingsDirty) SaveSettings();
+        base.OnApplicationQuit();
     }
 
     public void LoadSettings()
     {
-        if (!File.Exists(SettingsPath))
+        // 기본값으로 만든 뒤 파일 내용을 덮어쓴다. 구버전 파일에 없는 항목은 기본값으로 남는다.
+        currentSettings = new GameSettings();
+
+        if (File.Exists(SettingsPath))
         {
-            currentSettings = new GameSettings();
-            SaveSettings();
-            return;
+            try
+            {
+                JsonUtility.FromJsonOverwrite(File.ReadAllText(SettingsPath), currentSettings);
+                currentSettings.Sanitize();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[DataManager] 설정 파일을 읽지 못해 기본값으로 시작합니다: {SettingsPath}\n{e}");
+                currentSettings = new GameSettings();
+            }
         }
-        currentSettings = JsonUtility.FromJson<GameSettings>(File.ReadAllText(SettingsPath));
+        else
+        {
+            SaveSettings();
+        }
+
+        GameSettingsApplier.Apply(currentSettings);
+        SettingsChanged?.Invoke();
     }
 
     #endregion
@@ -128,6 +239,7 @@ public class DataManager : Singleton<DataManager>
         currentSaveData = GameSaveData.CreateNew(startingChapterId);
         _playTimeAtLoad = 0f;
         _sessionStartRealtime = Time.realtimeSinceStartup;
+        UnlocksChanged?.Invoke();
     }
 
     /// <summary>
@@ -139,6 +251,7 @@ public class DataManager : Singleton<DataManager>
         currentSaveData?.EnsureNotNull();
         _playTimeAtLoad = data?.meta?.playTimeSeconds ?? 0f;
         _sessionStartRealtime = Time.realtimeSinceStartup;
+        UnlocksChanged?.Invoke();
     }
 
     /// <summary>
@@ -198,6 +311,9 @@ public class DataManager : Singleton<DataManager>
     /// <summary>
     /// 파일을 읽어 현재 세이브로 삼는다. 성공하면 true.
     /// 씬 전환과 재개는 하지 않는다. 그 뒤에 StoryDirector.ResumeFromCurrentSave() 를 부를 것.
+    ///
+    /// 수동 슬롯을 불러오면 그 내용으로 오토세이브도 덮어쓴다.
+    /// 오토세이브는 "지금 이어 가는 진행"이어야 하므로, 다음에 게임을 켰을 때 방금 불러온 진행이 읽히게 하기 위해서다.
     /// </summary>
     public bool LoadGameData(int slotIndex)
     {
@@ -206,6 +322,8 @@ public class DataManager : Singleton<DataManager>
 
         SetCurrentSaveData(loaded);
         Debug.Log($"[DataManager] 불러오기 완료 ← 슬롯 {slotIndex}: {DescribeCursor(loaded.cursor)}");
+
+        if (slotIndex != StoryIds.Slot.AutoSave) AutoSave();
         return true;
     }
 
@@ -341,8 +459,10 @@ public class DataManager : Singleton<DataManager>
     public void Unlock(string unlockId)
     {
         if (!EnsureSave($"해금 {unlockId}")) return;
-        currentSaveData.ledger.Unlock(unlockId);
+        if (!currentSaveData.ledger.Unlock(unlockId)) return;   // 빈 ID 이거나 이미 해금됨
+
         Debug.Log($"[DataManager] 해금: {unlockId}");
+        UnlocksChanged?.Invoke();
     }
 
     public bool IsUnlocked(string unlockId) => HasSaveData && currentSaveData.ledger.IsUnlocked(unlockId);

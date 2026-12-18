@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -77,6 +78,9 @@ public class StoryStep
     public string sceneName;
 
     [Header("끝났을 때")]
+    [Tooltip("끝나면 해금되는 기능. 목록은 StoryIds.Unlock 에 정의한다. 해금을 세이브 파일에 남기려면 autoSaveAfter 도 켤 것")]
+    [UnlockId] public List<string> unlocksOnComplete = new List<string>();
+
     [Tooltip("끝나면 시간대를 한 칸 넘긴다. 즉시소모형 이벤트 / 자유 탐색 슬롯은 true")]
     public bool consumesTimeSlot = false;
 

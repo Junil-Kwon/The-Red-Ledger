@@ -39,6 +39,90 @@ MonoBehaviour:
     m_Key: SaveLog.Empty
     m_Metadata:
       m_Items: []
+  - m_Id: 17304353936408576
+    m_Key: MainMenu.Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294656
+    m_Key: MainMenu.NewGame
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294657
+    m_Key: MainMenu.Load
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294658
+    m_Key: MainMenu.Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294659
+    m_Key: MainMenu.Quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294660
+    m_Key: Settings.Title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294662
+    m_Key: Settings.MasterVolume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294663
+    m_Key: Settings.BgmVolume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294664
+    m_Key: Settings.SfxVolume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294665
+    m_Key: Settings.TextBoxTransparency
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294666
+    m_Key: Settings.TextSpeed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294667
+    m_Key: Settings.FullScreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294668
+    m_Key: Settings.Language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17308244098842624
+    m_Key: Settings.Resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17308244103036928
+    m_Key: Settings.Resolution.Windowed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547904
+    m_Key: Pause.Open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547905
+    m_Key: Pause.Title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547906
+    m_Key: Pause.Resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547907
+    m_Key: Pause.Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547908
+    m_Key: Pause.MainMenu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17321158667042816
+    m_Key: HideUI.Open
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

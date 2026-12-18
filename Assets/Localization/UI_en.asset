@@ -44,6 +44,90 @@ MonoBehaviour:
     m_Localized: Empty
     m_Metadata:
       m_Items: []
+  - m_Id: 17304353936408576
+    m_Localized: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294656
+    m_Localized: New Game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294657
+    m_Localized: Load
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294658
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294659
+    m_Localized: Quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294660
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294662
+    m_Localized: Master Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294663
+    m_Localized: Music Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294664
+    m_Localized: Effects Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294665
+    m_Localized: Text Box Transparency
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294666
+    m_Localized: Text Speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294667
+    m_Localized: Fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17304354020294668
+    m_Localized: Language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17321158667042816
+    m_Localized: Hide UI
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17308244098842624
+    m_Localized: Resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17308244103036928
+    m_Localized: '{0} x {1} (Windowed)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547904
+    m_Localized: Pause
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547905
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547906
+    m_Localized: Resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547907
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17313871575547908
+    m_Localized: Main Menu
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
