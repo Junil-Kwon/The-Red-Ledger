@@ -1,37 +1,39 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using TMPro;
 using System;
-public class ChoiceButton : MonoBehaviour
+
+public class ChoiceButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
-    private TextMeshProUGUI frontText;
-    private TextMeshProUGUI backText;
+    // 선택지의 글. 텍스트는 이것 하나뿐이고, 글자 뒤의 번짐은 ChoiceTMPEffect 가 이 텍스트에서 만들어 그린다.
+    private TextMeshProUGUI text;
+    private ChoiceTMPEffect effect;
 
     // 프리팹에 지정된 원래 글자색. 색 지정이 없는 선택지는 이 색으로 되돌린다.
-    private Color frontDefaultColor;
-    private Color backDefaultColor;
-    
-    //private Action onTextChanged;
+    private Color defaultColor;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    /// <summary>
+    /// 마우스가 올라오면 true, 벗어나면 false 로 불린다.
+    /// 어느 선택지를 강조할지는 선택지 전체를 아는 DialogueManager 가 정하므로, 여기서는 알리기만 한다.
+    /// </summary>
+    public Action<bool> OnHoverChanged;
+
     void Awake()
     {
-        backText = transform.GetChild(0).GetComponent<TextMeshProUGUI>();
-        frontText = transform.GetChild(1).GetComponent<TextMeshProUGUI>();
+        text = GetComponentInChildren<TextMeshProUGUI>(true);
+        effect = text.GetComponent<ChoiceTMPEffect>();
 
-        frontDefaultColor = frontText.color;
-        backDefaultColor = backText.color;
+        defaultColor = text.color;
     }
 
-    public void SetText(string text)
+    public void SetText(string value)
     {
-        frontText.text = text;
-        backText.text = text;
+        text.text = value;
     }
 
     public void SetTextColor(Color color)
     {
-        frontText.color = color;
-        backText.color = color;
+        text.color = color;
     }
 
     /// <summary>
@@ -40,7 +42,18 @@ public class ChoiceButton : MonoBehaviour
     /// </summary>
     public void ResetTextColor()
     {
-        frontText.color = frontDefaultColor;
-        backText.color = backDefaultColor;
+        text.color = defaultColor;
     }
+
+    /// <summary>
+    /// 글자의 모습(기본 / 강조 / 밀려남)을 바꾼다. 각 모습이 어떻게 보이는지는 ChoiceTMPEffect 참고.
+    /// instant 면 전환 없이 바로 바뀐다. 선택지를 새로 띄울 때 지난 모습이 남지 않게 하는 데 쓴다.
+    /// </summary>
+    public void SetState(ChoiceTextState state, bool instant = false)
+    {
+        if (effect != null) effect.SetState(state, instant);
+    }
+
+    public void OnPointerEnter(PointerEventData eventData) => OnHoverChanged?.Invoke(true);
+    public void OnPointerExit(PointerEventData eventData) => OnHoverChanged?.Invoke(false);
 }

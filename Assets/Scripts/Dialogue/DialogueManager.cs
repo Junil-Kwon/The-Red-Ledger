@@ -21,6 +21,23 @@ public class DialogueManager : Singleton<DialogueManager>
     //[SerializeField] private GameObject choiceButtonPrefab;
     //[SerializeField] private Transform choiceContainer;
 
+    // 지금 강조된 선택지의 번호. 없으면 -1. ("선택지 강조" 참고)
+    private int _focusedChoice = -1;
+    // 숫자 키로 강조했는가. 그럴 때만 Enter/Space 가 그 선택지를 고른다.
+    private bool _isChoiceFocusedByKey = false;
+
+    [Header("Choice Settings")]
+    [Tooltip("선택지가 떠 있는 동안 화면을 어둡게 덮는 정도. 0 이면 어두워지지 않는다")]
+    [Range(0f, 1f)] [SerializeField] private float _choiceDimAlpha = 0.4f;
+    [Tooltip("선택지가 뜰 때 화면이 어두워지는 데 걸리는 시간(초)")]
+    [SerializeField] private float _choiceDimInTime = 0.5f;
+    [Tooltip("선택지를 고른 뒤 화면이 다시 밝아지는 데 걸리는 시간(초). 다 밝아진 뒤에 다음 대사가 나온다")]
+    [SerializeField] private float _choiceDimOutTime = 0.5f;
+
+    // 선택지가 떠 있는 동안 화면을 덮는 검은 막. 선택지를 처음 띄울 때 만든다. (ChoiceDim 참고)
+    private ChoiceDim _choiceDim;
+    private Coroutine _choiceDimFade;
+
     [Header("Dialogue Settings")]
     [SerializeField] private float _textSpeed = 0.05f;
 
@@ -139,12 +156,15 @@ public class DialogueManager : Singleton<DialogueManager>
         if (_isEventPlaying)
             return; // 이벤트 진행 중일 때는 대사 넘기기 무시
 
+        if (TryConfirmFocusedChoice())
+            return; // 숫자 키로 강조해 둔 선택지를 골랐다
+
         SkipLine();
     }
 
-    private void HandleChoice1(InputAction.CallbackContext ctx) => ChooseChoiceByKey(0);
-    private void HandleChoice2(InputAction.CallbackContext ctx) => ChooseChoiceByKey(1);
-    private void HandleChoice3(InputAction.CallbackContext ctx) => ChooseChoiceByKey(2);
+    private void HandleChoice1(InputAction.CallbackContext ctx) => FocusChoiceByKey(0);
+    private void HandleChoice2(InputAction.CallbackContext ctx) => FocusChoiceByKey(1);
+    private void HandleChoice3(InputAction.CallbackContext ctx) => FocusChoiceByKey(2);
 
     // =================== 대화 시스템 methods ===================
 
@@ -217,17 +237,80 @@ public class DialogueManager : Singleton<DialogueManager>
         _nextTextColor = Color.black;
     }
 
-    void ChooseChoiceByKey(int choiceIndex)
+    // =================== 선택지 강조 ===================
+    //
+    //  아무것도 강조되지 않았으면 모든 선택지가 흐릿하다.
+    //  선택지 하나가 "강조"되면 그 선택지만 또렷해지고, 나머지는 거의 알아볼 수 없게 더 흐려진다. (ChoiceTMPEffect)
+    //
+    //  강조하는 방법은 두 가지다.
+    //    마우스 : 선택지 위에 올리면 강조, 벗어나면 풀림. 클릭하면 고른다.
+    //    키보드 : 숫자 키(1, 2, 3)로 강조하고, Enter/Space 로 고른다. 숫자 키만으로는 고르지 않는다.
+    //
+    //  Enter/Space 는 숫자 키로 강조했을 때만 고른다. 대사를 넘기는 키와 같아서,
+    //  마우스가 우연히 선택지 자리에 놓여 있을 때 대사를 넘기다 그대로 골라 버리는 일을 막는다.
+
+    /// <summary>숫자 키로 선택지를 강조한다. 고르지는 않는다.</summary>
+    void FocusChoiceByKey(int choiceIndex)
     {
         if (_isEventPlaying)
             return; // 이벤트 진행 중일 때는 선택지 입력 무시
 
-        if (choiceIndex >= _currentChoices.Count || !_currentChoices[choiceIndex].activeSelf) // 쿨타임이 있다면 수정 필요
-            return; // 대화 진행 중이 아니면 선택지 입력 무시
+        if (!IsChoiceShown(choiceIndex)) // 쿨타임이 있다면 수정 필요
+            return; // 선택지가 떠 있지 않으면 입력 무시
 
-        _currentChoices[choiceIndex].GetComponent<Button>().onClick.Invoke(); // 해당 선택지 버튼의 클릭 이벤트 강제 호출
+        SetChoiceFocus(choiceIndex, byKey: true);
     }
-    
+
+    /// <summary>숫자 키로 강조해 둔 선택지가 있으면 고른다. 골랐으면 true.</summary>
+    bool TryConfirmFocusedChoice()
+    {
+        if (!_isChoiceFocusedByKey || !IsChoiceShown(_focusedChoice))
+            return false;
+
+        _currentChoices[_focusedChoice].GetComponent<Button>().onClick.Invoke(); // 해당 선택지 버튼의 클릭 이벤트 강제 호출
+        return true;
+    }
+
+    /// <summary>선택지 위로 마우스가 올라오거나 벗어났을 때. (ChoiceButton.OnHoverChanged)</summary>
+    void HandleChoiceHover(int choiceIndex, bool isHovered)
+    {
+        if (isHovered)
+        {
+            SetChoiceFocus(choiceIndex, byKey: false);
+        }
+        else if (_focusedChoice == choiceIndex && !_isChoiceFocusedByKey)
+        {
+            // 숫자 키로 강조한 선택지는 마우스가 벗어나도 풀지 않는다.
+            SetChoiceFocus(-1, byKey: false);
+        }
+    }
+
+    /// <summary>강조할 선택지를 바꾸고 모든 선택지의 모습을 맞춘다. -1 이면 강조를 푼다.</summary>
+    void SetChoiceFocus(int choiceIndex, bool byKey, bool instant = false)
+    {
+        _focusedChoice = choiceIndex;
+        _isChoiceFocusedByKey = byKey && choiceIndex >= 0;
+
+        for (int i = 0; i < _currentChoices.Count; i++)
+        {
+            GameObject choice = _currentChoices[i];
+            if (choice == null) continue;
+
+            ChoiceTextState state = _focusedChoice < 0 ? ChoiceTextState.Idle
+                : i == _focusedChoice ? ChoiceTextState.Focused
+                : ChoiceTextState.PushedBack;
+            choice.GetComponent<ChoiceButton>().SetState(state, instant);
+        }
+    }
+
+    bool IsChoiceShown(int choiceIndex)
+    {
+        return choiceIndex >= 0
+            && choiceIndex < _currentChoices.Count
+            && _currentChoices[choiceIndex] != null
+            && _currentChoices[choiceIndex].activeSelf;
+    }
+
     void InitializeStory(TextAsset inkJSON)
     {
         if (inkJSON == null)
@@ -651,6 +734,9 @@ public class DialogueManager : Singleton<DialogueManager>
             return false;
         }
 
+        // 새 선택지는 아무것도 강조되지 않은 채로 뜬다. 지난 선택지에서 밀려나 있던 모습이 남지 않게 바로 되돌린다.
+        SetChoiceFocus(-1, byKey: false, instant: true);
+
         foreach (Choice choice in _story.currentChoices)
         {
             int choiceIndex = choice.index;
@@ -670,13 +756,33 @@ public class DialogueManager : Singleton<DialogueManager>
             choicebtn.GetComponent<Button>().onClick.AddListener(() => {
                 OnChoiceSelected(choiceIndex);
             });
-            
+            choicebtn.OnHoverChanged = isHovered => HandleChoiceHover(choiceIndex, isHovered);
+
             //currentChoices.Add(choiceButton);
             
             _nextTextColor = Color.clear; // 선택지 색상 초기화
         }
 
-        return _story.currentChoices.Count > 0;
+        if (_story.currentChoices.Count == 0) return false;
+
+        FadeChoiceDim(_choiceDimAlpha, _choiceDimInTime); // 선택지와 함께 화면이 서서히 어두워진다
+        return true;
+    }
+
+    /// <summary>
+    /// 화면을 덮는 막의 농도를 서서히 바꾼다. 돌고 있던 전환은 멈추고 지금 농도에서 이어 간다.
+    /// 끝날 때까지 기다리려면 돌려받은 코루틴을 yield return 한다.
+    /// </summary>
+    private Coroutine FadeChoiceDim(float alpha, float duration)
+    {
+        if (_choiceDimFade != null) StopCoroutine(_choiceDimFade);
+        _choiceDimFade = null;
+
+        if (_choiceDim == null) return null;
+
+        _choiceDim.FitToScreen();
+        _choiceDimFade = StartCoroutine(_choiceDim.FadeTo(alpha, duration));
+        return _choiceDimFade;
     }
 
     private bool EnsureChoiceButtons(int requiredCount)
@@ -690,6 +796,9 @@ public class DialogueManager : Singleton<DialogueManager>
         }
 
         RaiseChoicesAboveImage(choiceContainer);
+
+        // 씬이 바뀌면 막도 함께 사라지므로, 없으면 이 씬의 컨테이너에 새로 만든다.
+        if (_choiceDim == null) _choiceDim = ChoiceDim.Create(choiceContainer.transform);
 
         // 현재 선택지 버튼 수가 부족하면 새로 생성
         while (_currentChoices.Count < requiredCount)
@@ -735,9 +844,20 @@ public class DialogueManager : Singleton<DialogueManager>
     {
         _isWaitingForAdvance = false;
         _story.ChooseChoiceIndex(choiceIndex);
-        StartCoroutine(ContinueStory());
-
         ClearChoices();
+
+        // InterruptDialogue 가 멈출 수 있게 _dialogueCoroutine 에 담아 둔다.
+        _dialogueCoroutine = StartCoroutine(ContinueAfterChoice());
+    }
+
+    /// <summary>선택지를 고른 뒤. 어두워졌던 화면이 다 밝아지고 나서 다음 대사를 이어 간다.</summary>
+    IEnumerator ContinueAfterChoice()
+    {
+        BeginEvent(); // 밝아지는 동안에는 입력을 받지 않는다
+        yield return FadeChoiceDim(0f, _choiceDimOutTime);
+        EndEvent();
+
+        yield return ContinueStory();
     }
     
     void ClearChoices()
@@ -747,8 +867,12 @@ public class DialogueManager : Singleton<DialogueManager>
             //Destroy(choice);
             choice.SetActive(false);
             choice.GetComponent<Button>().onClick.RemoveAllListeners();
+            choice.GetComponent<ChoiceButton>().OnHoverChanged = null;
         }
         //currentChoices.Clear();
+
+        _focusedChoice = -1;
+        _isChoiceFocusedByKey = false;
     }
     
     void EndDialogue(bool endedNormally = true)
@@ -801,6 +925,11 @@ public class DialogueManager : Singleton<DialogueManager>
 
         _pendingEvents = 0;   // 강제 중단이므로 남아 있던 이벤트 잠금을 전부 푼다
         ClearChoices();
+
+        // 선택지가 떠 있던 중이었다면 어두워진 화면을 바로 되돌린다.
+        if (_choiceDimFade != null) StopCoroutine(_choiceDimFade);
+        _choiceDimFade = null;
+        if (_choiceDim != null) _choiceDim.Alpha = 0f;
 
         EndDialogue(endedNormally: false); // 액션은 호출하지 않고 구독만 정리
     }
