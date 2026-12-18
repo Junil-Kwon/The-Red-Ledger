@@ -77,7 +77,8 @@ public class LoadingSceneController : MonoBehaviour
         string sceneName = System.IO.Path.GetFileNameWithoutExtension(scenePath);
         mLoadSceneName = sceneName;
 
-        if (!initialLoading) mGameTipLabel.text = mGameTips[UnityEngine.Random.Range(0, mGameTips.Length - 1)];
+        // 팁이 하나도 없으면 건너뛴다 (빈 배열에서 고르면 예외가 나 씬 전환이 멈춘다). Random.Range(int, int) 의 끝 값은 포함되지 않는다.
+        if (!initialLoading && mGameTips.Length > 0) mGameTipLabel.text = mGameTips[UnityEngine.Random.Range(0, mGameTips.Length)];
 
         StartCoroutine(CoLoadSceneProcess());
     }
@@ -90,7 +91,8 @@ public class LoadingSceneController : MonoBehaviour
 
         mLoadSceneName = sceneName;
 
-        if (!initialLoading) mGameTipLabel.text = mGameTips[UnityEngine.Random.Range(0, mGameTips.Length - 1)];
+        // 팁이 하나도 없으면 건너뛴다 (빈 배열에서 고르면 예외가 나 씬 전환이 멈춘다). Random.Range(int, int) 의 끝 값은 포함되지 않는다.
+        if (!initialLoading && mGameTips.Length > 0) mGameTipLabel.text = mGameTips[UnityEngine.Random.Range(0, mGameTips.Length)];
 
         StartCoroutine(CoLoadSceneProcess());
     }
