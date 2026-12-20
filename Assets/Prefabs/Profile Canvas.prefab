@@ -162,7 +162,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -702,7 +702,8 @@ MonoBehaviour:
   _fadedStamp:
     sprite: {fileID: 0}
     color: {r: 0.35, g: 0.35, b: 0.35, a: 0.35}
-  _stampDelay: 0.6
+  _stampDelay: 2
   _stampDuration: 0.15
   _stampStartScale: 1.8
   _stampHold: 0.8
+  _textPanelRiseDuration: 0.4

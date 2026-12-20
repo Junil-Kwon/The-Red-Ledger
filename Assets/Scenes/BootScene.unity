@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1388416783}
   - component: {fileID: 1388416784}
+  - component: {fileID: 1388416785}
   m_Layer: 0
   m_Name: SceneLoader
   m_TagString: Untagged
@@ -158,11 +159,23 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1388416782}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ec831d282e07fb543887458515a04af1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneLoader
+--- !u!114 &1388416785
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1388416782}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 756da496319c79b49b9b06885c4e577e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BootLoader
 --- !u!1 &1733235587
 GameObject:
   m_ObjectHideFlags: 0

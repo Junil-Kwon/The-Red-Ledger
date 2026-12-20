@@ -20,7 +20,7 @@ using UnityEngine;
 //  무대는 DialogueData 만으로 정해진다. 앞 대화의 배경이나 캐릭터는 남지 않는다.
 //  그래서 세이브를 불러와 중간부터 시작해도 같은 화면이 나온다.
 // =====================================================================================
-[DefaultExecutionOrder(-100)] // DialogueTrigger 가 Awake 에서 대화를 준비하므로 그보다 먼저 깨어나야 한다
+[DefaultExecutionOrder(-100)] // DialogueTESTER 가 Awake 에서 대화를 준비하므로 그보다 먼저 깨어나야 한다
 public class DialogueStage : MonoBehaviour
 {
     /// <summary>지금 씬의 무대. 탐색 씬처럼 무대가 없는 씬에서는 null.</summary>
@@ -42,11 +42,11 @@ public class DialogueStage : MonoBehaviour
     // 대화가 첫 화면을 준비하는 동안 가림막을 걷지 않고 기다리는 최대 시간
     private const float HoldCoverMaxSeconds = 3f;
 
-    private readonly Dictionary<StageCharacter, StageCharacter> _instances = new(); // 프리팹 → 만들어 둔 캐릭터. 숨겨 두었다가 다시 쓴다
+    private readonly Dictionary<StageCharacter, StageCharacter> _instances = new(); // 프리팹 → 만들어 둔 캐릭터(인스턴스). 숨겨 두었다가 다시 쓴다
     private readonly Dictionary<string, StageCharacter> _cast = new();               // ID → 지금 대화의 출연진
     private Sprite _defaultBackground;
     private Vector3 _defaultBackgroundScale;
-    private bool _defaultBackgroundFlipX;
+    //private bool _defaultBackgroundFlipX;
     private bool _isSet; // 한 번이라도 무대를 차렸는가
 
     private void Awake()
@@ -54,7 +54,7 @@ public class DialogueStage : MonoBehaviour
         Current = this;
         _defaultBackground = _background.sprite;
         _defaultBackgroundScale = _background.transform.localScale;
-        _defaultBackgroundFlipX = _background.flipX;
+        //_defaultBackgroundFlipX = _background.flipX;
         _cover.alpha = 0f;
         _cover.gameObject.SetActive(false);
     }
@@ -72,11 +72,13 @@ public class DialogueStage : MonoBehaviour
     public void Apply(DialogueData data)
     {
         _isSet = true;
-        SetBackground(BackgroundOf(data));
+        SetBackground(BackgroundOf(data)); // 배경 이미지 배치
 
+        // 캐릭터 배치 초기화
         foreach (StageCharacter character in _instances.Values) character.SetOnStage(false);
         _cast.Clear();
-
+        
+        // 캐릭터 배치
         for (int i = 0; i < data.characters.Count; i++)
         {
             CharacterPlacement placement = data.characters[i];
@@ -88,6 +90,7 @@ public class DialogueStage : MonoBehaviour
             if (_cast.ContainsKey(placement.prefab.Id))
             {
                 Debug.LogError($"[DialogueStage] {data.name} 의 캐릭터 {i}: ID {placement.prefab.Id} 이(가) 겹쳐 세우지 않습니다.", data);
+                // 동일인물이 여럿 나오는 특수한 경우는 수정 필요
                 continue;
             }
 
@@ -119,7 +122,7 @@ public class DialogueStage : MonoBehaviour
         if (sprite == null || sprite == _defaultBackground)
         {
             _background.transform.localScale = _defaultBackgroundScale;
-            _background.flipX = _defaultBackgroundFlipX;
+            //_background.flipX = _defaultBackgroundFlipX;
             return;
         }
 
@@ -128,7 +131,7 @@ public class DialogueStage : MonoBehaviour
         float width = height * cam.aspect;
         float scale = Mathf.Max(width / sprite.bounds.size.x, height / sprite.bounds.size.y);
         _background.transform.localScale = new Vector3(scale, scale, 1f);
-        _background.flipX = false;
+        //_background.flipX = false;
     }
 
     private StageCharacter GetInstance(StageCharacter prefab)
@@ -157,11 +160,11 @@ public class DialogueStage : MonoBehaviour
             Debug.LogError($"[DialogueStage] 이 대화의 출연진에 없는 캐릭터입니다: {id}. DialogueData 의 characters 를 확인하세요.");
             yield break;
         }
-        if (character.IsOnStage == onStage) yield break;
+        if (character.IsOnStage == onStage) yield break; // 이미 그 상태면 아무 일도 하지 않는다
 
         bool isCovered = CutSceneManager.HasShowingCutScene || _cover.alpha >= 1f;
-        if (isCovered) character.SetOnStage(onStage);
-        else yield return character.FadeOnStage(onStage, _characterFadeDuration);
+        if (isCovered) character.SetOnStage(onStage); // 가림막이 있다면 즉시 등장/퇴장
+        else yield return character.FadeOnStage(onStage, _characterFadeDuration); // 가림막이 없으면 서서히 등장/퇴장
     }
 
     // =================================================================================
@@ -170,7 +173,7 @@ public class DialogueStage : MonoBehaviour
 
     /// <summary>
     /// data 로 바꾸는 모습이 플레이어에게 보이는가.
-    /// 아직 아무것도 차리지 않았거나(= 방금 불러온 씬), 컷씬이 덮고 있거나, 무대가 그대로면 보이지 않는다.
+    /// 아직 아무것도 차리지 않았거나(= 방금 불러온 씬)(_isSet), 컷씬이 덮고 있거나(HasShowingCutScene), 무대가 그대로면(AlreadyLooksLike) 보이지 않는다.
     /// 앞 대화 도중에 등장하거나 퇴장한 캐릭터가 있을 수 있으므로, 앞 대화의 데이터가 아니라 지금 무대와 비교한다.
     /// </summary>
     public bool NeedsCover(DialogueData data) =>
@@ -178,7 +181,7 @@ public class DialogueStage : MonoBehaviour
 
     private bool AlreadyLooksLike(DialogueData data)
     {
-        if (_background.sprite != BackgroundOf(data)) return false;
+        if (_background.sprite != BackgroundOf(data)) return false; // 배경 불일치
 
         int expected = 0;
         for (int i = 0; i < data.characters.Count; i++)
@@ -186,17 +189,17 @@ public class DialogueStage : MonoBehaviour
             CharacterPlacement placement = data.characters[i];
             if (placement.prefab == null || placement.entersLater) continue;
 
-            if (!_instances.TryGetValue(placement.prefab, out StageCharacter character) || !character.IsOnStage) return false;
-            if (character.transform.localPosition != PositionOf(data, i)) return false;
+            if (!_instances.TryGetValue(placement.prefab, out StageCharacter character) || !character.IsOnStage) return false; // 등장해야 하는 캐릭터가 없거나 무대에 없으면 불일치
+            if (character.transform.localPosition != PositionOf(data, i)) return false; // 등장해야 하는 캐릭터가 있지만 위치가 다르면 불일치
             expected++;
         }
 
         int standing = 0;
         foreach (StageCharacter character in _instances.Values)
         {
-            if (character.IsOnStage) standing++;
+            if (character.IsOnStage) standing++; 
         }
-        return standing == expected;
+        return standing == expected; // 무대에 서 있는 캐릭터 수가 등장해야 하는 캐릭터 수와 다르면 불일치
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ using UnityEngine;
 /// 이 트리거까지 같이 틀면 대화가 두 번 시작된다. 그래서 StoryDirector 가 항목을 진행 중이면 침묵한다.
 /// 씬을 단독으로 열었을 때(StoryDirector 없음)만 예전처럼 동작한다.
 /// </summary>
-public class DialogueTrigger : MonoBehaviour
+public class DialogueTESTER : MonoBehaviour
 {
     [SerializeField] private DialogueData _dialogueData;
 
@@ -21,7 +21,7 @@ public class DialogueTrigger : MonoBehaviour
 
         if (_drivenByDirector)
         {
-            Debug.Log("[DialogueTrigger] StoryDirector 가 진행 중이므로 트리거는 동작하지 않습니다.");
+            Debug.Log("[DialogueTESTER] StoryDirector 가 진행 중이므로 트리거는 동작하지 않습니다.");
             return;
         }
 

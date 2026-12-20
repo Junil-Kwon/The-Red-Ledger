@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using TMPro;
 
 public class DialogueManager : Singleton<DialogueManager>
@@ -18,6 +19,8 @@ public class DialogueManager : Singleton<DialogueManager>
     [Header("Speaker UI Elements")]
     [SerializeField] private List<GameObject> _currentChoices = new List<GameObject>();
     private string _choiceButtonPrefabPath = "Assets/Prefabs/ChoiceButton.prefab";
+    // Addressables 는 로드할 때마다 참조 카운트가 올라가므로 핸들을 한 번만 받아 재사용하고, OnDestroy 에서 해제한다.
+    private AsyncOperationHandle<GameObject> _choiceButtonHandle;
     //[SerializeField] private GameObject choiceButtonPrefab;
     //[SerializeField] private Transform choiceContainer;
 
@@ -853,13 +856,23 @@ public class DialogueManager : Singleton<DialogueManager>
         RaiseChoicesAboveImage(choiceContainer);
 
         // 씬이 바뀌면 막도 함께 사라지므로, 없으면 이 씬의 컨테이너에 새로 만든다.
-        if (_choiceDim == null) _choiceDim = ChoiceDim.Create(choiceContainer.transform);
+        if (_choiceDim == null) 
+        {
+            _choiceDim = ChoiceDim.Create(choiceContainer.transform);
+            _currentChoices.Clear(); // 씬이 바뀌면 기존 선택지 버튼은 모두 사라진다->MissingReferenceException 방지
+        }
 
         // 현재 선택지 버튼 수가 부족하면 새로 생성
+        if (_currentChoices.Count < requiredCount && !_choiceButtonHandle.IsValid())
+        {
+            // 씬이 바뀌어도 핸들은 유지해 참조 카운트 누수를 막고, 인스턴스만 다시 만든다.
+            _choiceButtonHandle = Addressables.LoadAssetAsync<GameObject>(_choiceButtonPrefabPath);
+            _choiceButtonHandle.WaitForCompletion();
+        }
+
         while (_currentChoices.Count < requiredCount)
-        {   
-            GameObject ChoiceButtonPrefab = Addressables.LoadAssetAsync<GameObject>(_choiceButtonPrefabPath).WaitForCompletion();
-            GameObject newChoiceButton = Instantiate(ChoiceButtonPrefab, choiceContainer.transform); // 새로 생성된 버튼
+        {
+            GameObject newChoiceButton = Instantiate(_choiceButtonHandle.Result, choiceContainer.transform); // 새로 생성된 버튼
             newChoiceButton.SetActive(false); // 초기에는 비활성화
 
             _currentChoices.Add(newChoiceButton);
@@ -919,6 +932,8 @@ public class DialogueManager : Singleton<DialogueManager>
     {
         foreach (GameObject choice in _currentChoices)
         {
+            if (choice == null) continue;
+            
             //Destroy(choice);
             choice.SetActive(false);
             choice.GetComponent<Button>().onClick.RemoveAllListeners();
@@ -987,5 +1002,16 @@ public class DialogueManager : Singleton<DialogueManager>
         _isWaitingForAdvance = false;
         _story.ChoosePathString(knotName);
         StartCoroutine(ContinueStory());
+    }
+
+    protected override void OnDestroy()
+    {
+        // 캐싱해 둔 선택지 프리팹 핸들이 유효할 때만 1회 해제해 Addressables 누수를 막는다.
+        if (_choiceButtonHandle.IsValid())
+        {
+            Addressables.Release(_choiceButtonHandle);
+        }
+
+        base.OnDestroy();
     }
 }

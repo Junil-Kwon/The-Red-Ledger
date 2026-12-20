@@ -229,8 +229,8 @@ public class LoadingSceneController : MonoBehaviour
 
             if (initialLoading) 
             {
-                mControlTipPanel.SetActive(true); // 첫 로딩이 끝난 후에는 컨트롤 힌트 패널 활성화
-                mGameTipLabel.gameObject.SetActive(true); // 게임 팁 텍스트 활성화
+                //mControlTipPanel.SetActive(true); // 첫 로딩이 끝난 후에는 컨트롤 힌트 패널 활성화
+                //mGameTipLabel.gameObject.SetActive(true); // 게임 팁 텍스트 활성화
                 initialLoading = false; // 첫 로딩이 끝났으므로 플래그 업데이트
             }
         });
