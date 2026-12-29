@@ -13,7 +13,7 @@
   "PlayCutScene": {
     "scope": "ink",
     "prefix": "~PlayCutScene",
-    "body": "~PlayCutScene(\"${1|FadeInSTD,FadeInIMD,FadeInWhiteSTD,FadeInWhiteIMD,FadeOutSTD,FadeOutIMD|}\")"
+    "body": "~PlayCutScene(\"${1|FadeOutSTD,FadeOutIMD,FadeOutWhiteSTD,FadeOutWhiteIMD,FadeInSTD,FadeInIMD|}\")"
   },
   "Wait": {
     "scope": "ink",

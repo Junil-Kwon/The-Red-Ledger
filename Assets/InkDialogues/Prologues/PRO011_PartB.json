@@ -1,0 +1,1 @@
+﻿{"inkVersion":21,"root":[[{"->":"Scene_011_PartB"},["done",{"#f":5,"#n":"g-0"}],null],"done",{"Scene_011_PartB":["ev","str","^FadeInSTD","/str",{"x()":"PlayCutScene","exArgs":1},"pop","/ev","\n","ev","str","^FadeOutSTD","/str",{"x()":"PlayCutScene","exArgs":1},"pop","/ev","\n","end",{"#f":1}],"#f":1}],"listDefs":{}}

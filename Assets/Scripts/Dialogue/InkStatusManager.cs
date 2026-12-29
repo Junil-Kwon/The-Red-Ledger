@@ -19,6 +19,7 @@ public class InkStatusManager : MonoBehaviour
     public int CreativeFlagCount => _creativeFlagCount;
     public ObjectiveState CurrentObjectiveState => _currentObjectiveState;
     public string GetObjectiveState() => _currentObjectiveState.ToString().ToUpper();
+    public int GetIntelPoint() => _intelPoint;
 
     public static InkStatusManager Instance { get; private set; }
 

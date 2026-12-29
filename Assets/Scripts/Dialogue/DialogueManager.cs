@@ -346,6 +346,11 @@ public class DialogueManager : Singleton<DialogueManager>
             RunCue(() => SoundManager.Instance.PlayBGM(id));
         });
 
+        _story.BindExternalFunction("StopBGM", () => {
+            Debug.Log("StopBGM called");
+            RunCue(() => SoundManager.Instance.StopBGM());
+        });
+
         _story.BindExternalFunction("PlaySFX", (string id) => {
             Debug.Log($"PlaySFX called with: {id}");
             RunCue(() => SoundManager.Instance.PlaySFX(id));
@@ -443,8 +448,16 @@ public class DialogueManager : Singleton<DialogueManager>
             DataManager.Instance.TriggerStoryFlag(flag);
         });
 
+        _story.BindExternalFunction("HasStoryFlag", (string flag) => {
+            return DataManager.Instance.HasStoryFlag(flag);
+        });
+
         _story.BindExternalFunction("GetObjectiveState", () => {
             return InkStatusManager.Instance?.GetObjectiveState();
+        });
+
+        _story.BindExternalFunction("GetIntelPoint", () => {
+            return InkStatusManager.Instance?.GetIntelPoint() ?? 0;
         });
 
         // 브리핑. 심문이 끝난 뒤 피심문자 프로파일로 화면을 덮고 이 챕터의 도장을 찍는다.
@@ -979,6 +992,7 @@ public class DialogueManager : Singleton<DialogueManager>
         */
         _isTyping = false;
         _isWaitingForAdvance = false;
+        _pendingPopupAfterAdvance = null;
 
         foreach (Coroutine cue in _delayedCues)
         {
