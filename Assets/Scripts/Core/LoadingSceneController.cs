@@ -138,7 +138,7 @@ public class LoadingSceneController : MonoBehaviour
     /// <summary>
     /// 로딩 화면을 걷는 것을 잠시 미루게 하는 조건. true 를 돌려주는 동안 페이드아웃을 시작하지 않는다.
     /// StoryDirector 가 "대화 시스템이 컷씬을 준비 중이면 기다려라"로 꽂아 준다.
-    /// 새 씬의 Ink 첫 줄이 FadeInIMD(검은 화면) 같은 컷씬이면, 그 컷씬 프리팹이 비동기로 로드되는 몇 프레임 동안
+    /// 새 씬의 Ink 첫 줄이 FadeOutIMD(검은 화면) 같은 컷씬이면, 그 컷씬 프리팹이 비동기로 로드되는 몇 프레임 동안
     /// 로딩 화면이 먼저 걷히면 바뀐 씬이 잠깐 드러난다. 이 조건이 그 틈을 막는다.
     /// 안전장치로 최대 HoldFadeOutMaxSeconds 까지만 기다린다.
     /// </summary>

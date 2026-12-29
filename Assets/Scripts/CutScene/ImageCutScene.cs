@@ -18,7 +18,7 @@ using UnityEngine.UI;
 //
 //  화면 순서는 대화창(0) < 이 컷씬(10) < 선택지(15) < 페이드(20) < 팝업(50) 이다.
 //    - 선택지는 그림 위에 나온다. (DialogueManager.RaiseChoicesAboveImage)
-//    - 페이드로 덮인 화면 뒤에서 ShowImage 를 불렀다면 FadeOut 전에는 대사를 넣지 않는다.
+//    - 페이드로 덮인 화면 뒤에서 ShowImage 를 불렀다면 FadeIn 전에는 대사를 넣지 않는다.
 //      대사는 나중에 올라온 이 컷씬의 텍스트 박스로 가는데, 그 박스가 아직 페이드에 가려져 있다.
 // =====================================================================================
 public class ImageCutScene : ACutScene

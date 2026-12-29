@@ -16,11 +16,11 @@ EXTERNAL PlayCutScene(string)
 ~Wait(2)
 대사 없이 그림만 2초 보여 준 뒤의 대사다. 이 그림은 4:3 비율이다.
 
-~PlayCutScene("FadeInSTD")
+~PlayCutScene("FadeOutSTD")
 검은 화면에 나오는 대사다.
 
 ~ShowImage("TEST_A")
-~PlayCutScene("FadeOutSTD")
+~PlayCutScene("FadeInSTD")
 검은 화면 뒤에서 그림을 바꾼 다음 걷었다.
 
 ~HideImage()

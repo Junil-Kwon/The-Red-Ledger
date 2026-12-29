@@ -6,8 +6,8 @@ EXTERNAL PlayCutScene(string)
 -> Scene_002
 
 === Scene_002 ===
-~PlayCutScene("FadeInWhiteIMD")
-~PlayCutScene("FadeOutSTD")
+~PlayCutScene("FadeOutWhiteIMD")
+~PlayCutScene("FadeInSTD")
 
 앉아라. # name: OFFICER # speaker: 1
 
@@ -140,6 +140,6 @@ EXTERNAL PlayCutScene(string)
 장난감 병정은 불 속에서도 자세를 잃지 않았다. # name: NAR # speaker: 2
 나는 지금 어떤 불 속으로 들어가는 걸까. # name: NAR # speaker: 2
 
-~PlayCutScene("FadeInSTD")
+~PlayCutScene("FadeOutSTD")
 
 -> END

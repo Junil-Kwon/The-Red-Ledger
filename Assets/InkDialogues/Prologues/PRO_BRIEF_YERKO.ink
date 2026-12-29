@@ -27,5 +27,5 @@ EXTERNAL PlayCutScene(string)
 
 오늘 브리핑은 이걸로 하겠습니다. # name: BECKMANN
 
-~PlayCutScene("FadeInSTD")
+~PlayCutScene("FadeOutSTD")
 -> END

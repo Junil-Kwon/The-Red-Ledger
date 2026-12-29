@@ -65,7 +65,7 @@ public class StoryDirector : Singleton<StoryDirector>
         if (_database == null)
             Debug.LogError("[StoryDirector] StoryDatabase 가 연결되지 않았습니다. 인스펙터에서 _database 를 지정하세요.");
 
-        // 씬 전환 직후 Ink 첫 줄이 컷씬(FadeInIMD 등)이면, 그 컷씬이 화면에 올라올 때까지 로딩 화면을 걷지 않게 한다.
+        // 씬 전환 직후 Ink 첫 줄이 컷씬(FadeOutIMD 등)이면, 그 컷씬이 화면에 올라올 때까지 로딩 화면을 걷지 않게 한다.
         // 컷씬 프리팹은 비동기로 로드되므로 이 걸쇠가 없으면 바뀐 씬이 몇 프레임 드러날 수 있다.
         LoadingSceneController.HoldFadeOut = () =>
         {
@@ -496,7 +496,7 @@ public class StoryDirector : Singleton<StoryDirector>
     /// LoadingSceneController.LoadScene 의 콜백은 페이드인 직후(= 씬 로드 전)에 불리므로 쓰지 않고,
     /// SceneManager.sceneLoaded 를 직접 구독한다. 이 이벤트는 새 씬 오브젝트들의 Awake 가 끝난 뒤,
     /// 그 프레임이 화면에 그려지기 전에 불리므로 DialogueManager.SetDialogue 가 태그로 텍스트박스를 찾을 수 있고,
-    /// Ink 첫 줄의 FadeInIMD 같은 컷씬도 예전 DialogueTrigger(Awake/Start) 와 같은 프레임에 요청된다.
+    /// Ink 첫 줄의 FadeOutIMD 같은 컷씬도 예전 DialogueTrigger(Awake/Start) 와 같은 프레임에 요청된다.
     /// 여기서 한 프레임이라도 더 기다리면 로딩 화면이 걷히는 동안 바뀐 씬이 잠깐 드러날 수 있다.
     /// </summary>
     private void EnsureScene(string sceneName, Action onReady)

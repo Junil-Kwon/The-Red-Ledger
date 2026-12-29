@@ -368,12 +368,12 @@ public class DialogueManager : Singleton<DialogueManager>
             RunCue(null); // 뒤에 아무것도 없어도 이 시간만큼은 대사 진행을 잠근다
         });
 
-        // 화면을 덮고 걷는 페이드. 이름은 CutSceneType 에 있는 것을 쓴다. 예) ~PlayCutScene("FadeInSTD")
+        // 화면을 덮고 걷는 페이드. 이름은 CutSceneType 에 있는 것을 쓴다. 예) ~PlayCutScene("FadeOutSTD")
         //
         // BindExternalFunction 의 lookaheadSafe 는 기본값(false)으로 둔다.
         //   Ink 는 대사 한 줄을 내보낸 직후 "다음 줄이 글루(<>)로 이어 붙는지" 확인하려고 뒤를 미리 읽는다(lookahead).
         //   true 면 그 미리 읽기 중에도 외부 함수를 실행해 버려서,
-        //   "나는 특별하지 않다는 것을." 바로 뒤의 ~PlayCutScene("FadeOutSTD") 가 대사가 화면에 뜨기도 전에 돌아간다.
+        //   "나는 특별하지 않다는 것을." 바로 뒤의 ~PlayCutScene("FadeInSTD") 가 대사가 화면에 뜨기도 전에 돌아간다.
         //   false 면 Ink 가 함수 호출 앞에서 멈추고, 플레이어가 대사를 넘긴 다음 Continue 에서 실행한다.
         _story.BindExternalFunction("PlayCutScene", (string cutSceneName) => {
             if (!Enum.TryParse(cutSceneName, true, out CutSceneType type))

@@ -7,7 +7,7 @@ EXTERNAL PlayCutScene(string)
 -> Scene_001
 
 === Scene_001 ===
-~PlayCutScene("FadeInIMD")
+~PlayCutScene("FadeOutIMD")
 ~PlayLoop("SNORE")
 
 장난감 병정 이야기를 읽어 본 적 있는가. # name: NAR # speaker: 0
@@ -29,7 +29,7 @@ EXTERNAL PlayCutScene(string)
 
 나는 특별하지 않다는 것을. # name: NAR # speaker: 0
 
-~PlayCutScene("FadeOutSTD")
+~PlayCutScene("FadeInSTD")
 
 또 그 시절 꿈을 꿨다. # name: DEMIAN # speaker: 2
 
@@ -78,7 +78,7 @@ EXTERNAL PlayCutScene(string)
 
 (연출) 빛이 쏟아진다. # name: NAR
 
-~PlayCutScene("FadeInWhiteSTD")
+~PlayCutScene("FadeOutWhiteSTD")
 
 -> END
 

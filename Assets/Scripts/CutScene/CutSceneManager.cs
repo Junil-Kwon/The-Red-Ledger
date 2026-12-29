@@ -7,12 +7,12 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 public enum CutSceneType
 {
-    FadeInSTD,
-    FadeInIMD,
-    FadeInWhiteSTD,
-    FadeInWhiteIMD,
     FadeOutSTD,
     FadeOutIMD,
+    FadeOutWhiteSTD,
+    FadeOutWhiteIMD,
+    FadeInSTD,
+    FadeInIMD,
     // 다른 컷씬 타입 추가 가능
 }
 
@@ -43,12 +43,12 @@ public class CutSceneManager : MonoBehaviour
     {
         _entries = new Dictionary<CutSceneType, CutSceneEntry>
         {
-            { CutSceneType.FadeInSTD,       new(_fadePrefabAddress, 0, true)  },
-            { CutSceneType.FadeInIMD,       new(_fadePrefabAddress, 1, true)  },
-            { CutSceneType.FadeInWhiteSTD,  new(_fadePrefabAddress, 2, true)  },
-            { CutSceneType.FadeInWhiteIMD,  new(_fadePrefabAddress, 3, true)  },
-            { CutSceneType.FadeOutSTD,      new(_fadePrefabAddress, 0, false) },
-            { CutSceneType.FadeOutIMD,      new(_fadePrefabAddress, 1, false) },
+            { CutSceneType.FadeOutSTD,       new(_fadePrefabAddress, 0, true)  },
+            { CutSceneType.FadeOutIMD,       new(_fadePrefabAddress, 1, true)  },
+            { CutSceneType.FadeOutWhiteSTD,  new(_fadePrefabAddress, 2, true)  },
+            { CutSceneType.FadeOutWhiteIMD,  new(_fadePrefabAddress, 3, true)  },
+            { CutSceneType.FadeInSTD,        new(_fadePrefabAddress, 0, false) },
+            { CutSceneType.FadeInIMD,        new(_fadePrefabAddress, 1, false) },
             // 새 컷씬 추후 추가
             // { CutSceneType.VideoIntro,   new(_videoPrefabAddress, 0, true) },
         };
@@ -175,7 +175,7 @@ public class CutSceneManager : MonoBehaviour
     //
     //  Ink 는 대사 한 줄이 나오기 전까지의 함수를 한꺼번에 부르므로, 여러 컷씬 요청이 같은 순간에 들어온다.
     //  부른 순서대로 하나씩, 앞의 것이 끝난 다음에 실행한다.
-    //    예) 검은 화면에서 ~ShowImage("A") ~PlayCutScene("FadeOutSTD")
+    //    예) 검은 화면에서 ~ShowImage("A") ~PlayCutScene("FadeInSTD")
     //        동시에 실행하면 그림을 불러오기도 전에 검은 화면이 걷혀 뒤의 배경이 드러난다.
     // =================================================================================
 
@@ -198,7 +198,7 @@ public class CutSceneManager : MonoBehaviour
 
     /// <summary>
     /// 컷씬이 아닌 화면 변화(캐릭터 등장 등)를 컷씬과 같은 줄에 세운다. 앞의 컷씬이 끝난 뒤에 실행되고, 끝나면 onReady 를 부른다.
-    ///   예) ~PlayCutScene("FadeInSTD") ~HideCharacter("YERKO") ~PlayCutScene("FadeOutSTD")
+    ///   예) ~PlayCutScene("FadeOutSTD") ~HideCharacter("YERKO") ~PlayCutScene("FadeInSTD")
     ///       줄을 서지 않으면 화면이 다 어두워지기 전에 캐릭터가 사라지는 모습이 보인다.
     /// </summary>
     public void RunInOrder(IEnumerator routine, Action onReady = null)
@@ -519,7 +519,7 @@ public class CutSceneManager : MonoBehaviour
     private readonly Dictionary<string, ACutScene> _cache = new();
 
     // 지금 로드 중인 프리팹 주소. 같은 프리팹을 동시에 두 번 요청하는 경우를 막는다.
-    //   예) Ink 가 ~PlayCutScene("FadeInWhite", false) 와 ~PlayCutScene("FadeOut", true) 를 연달아 부르면
+    //   예) Ink 가 ~PlayCutScene("FadeOutWhite", false) 와 ~PlayCutScene("FadeIn", true) 를 연달아 부르면
     //       두 요청이 같은 프레임에 들어온다. 첫 요청의 로드가 끝나기 전이라 캐시가 비어 있으므로,
     //       이 보호가 없으면 두 번째 요청도 프리팹을 새로 로드해 Fade Canvas 가 두 개 생긴다.
     //       그러면 Show 는 첫 번째 캔버스에, Hide 는 두 번째 캔버스에 걸려 첫 캔버스가 영원히 화면을 덮는다.
